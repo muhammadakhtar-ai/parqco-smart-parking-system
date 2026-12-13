@@ -1,11 +1,13 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
-import api from '../api/client.js';
+import api, { API_URL } from '../api/client.js';
 import './ChatAssistant.css';
 
-// If your backend route differs, change this one line.
+// Streaming endpoint: words appear as the assistant writes them, so the
+// driver never waits for the whole answer. Falls back to the plain endpoint.
 const CHAT_ENDPOINT = '/assistant/chat';
+const STREAM_ENDPOINT = '/assistant/chat/stream';
 
 // How many previous messages are sent so the assistant understands follow-ups.
 const HISTORY_LIMIT = 6;
@@ -44,15 +46,66 @@ export default function ChatAssistant({ userName = '' }) {
     setBusy(true);
 
     try {
-      const { data } = await api.post(CHAT_ENDPOINT, { question, history });
-      const reply = data.answer || data.reply || data.message || 'I could not find an answer.';
-      setMessages((list) => [...list, { role: 'bot', text: reply }]);
-    } catch (err) {
-      const reason = err.response?.data?.message || err.message;
-      setMessages((list) => [...list, { role: 'bot', text: `Sorry, I could not answer that. ${reason}` }]);
+      const reply = await askStreaming(question, history);
+      if (!reply) throw new Error('empty answer');
+    } catch (streamErr) {
+      try {
+        const { data } = await api.post(CHAT_ENDPOINT, { question, history });
+        const reply = data.answer || data.reply || data.message || 'I could not find an answer.';
+        setMessages((list) => [...list, { role: 'bot', text: reply }]);
+      } catch (err) {
+        const reason = err.response?.data?.message || err.message;
+        setMessages((list) => [...list, { role: 'bot', text: `Sorry, I could not answer that. ${reason}` }]);
+      }
     } finally {
       setBusy(false);
     }
+  }
+
+  // Reads the streaming answer piece by piece and grows the bot message live.
+  async function askStreaming(question, history) {
+    const token = localStorage.getItem('parqco_token');
+    const res = await fetch(`${API_URL}/api${STREAM_ENDPOINT}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ question, history }),
+    });
+    if (!res.ok || !res.body) throw new Error(`stream failed (${res.status})`);
+
+    setMessages((list) => [...list, { role: 'bot', text: '' }]);
+    const append = (piece) =>
+      setMessages((list) => {
+        const next = [...list];
+        next[next.length - 1] = { role: 'bot', text: next[next.length - 1].text + piece };
+        return next;
+      });
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let full = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        let event;
+        try { event = JSON.parse(line); } catch { continue; }
+        if (event.type === 'delta' && event.text) { full += event.text; append(event.text); }
+        if (event.type === 'error') throw new Error(event.message || 'assistant unavailable');
+      }
+    }
+    if (!full.trim()) {
+      setMessages((list) => list.slice(0, -1));
+      return '';
+    }
+    return full;
   }
 
   return (

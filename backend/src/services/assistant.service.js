@@ -730,7 +730,7 @@ async function callModel(model, context, question, history, timeoutMs) {
           systemInstruction: { parts: [{ text: systemText }] },
           contents,
           generationConfig: {
-            maxOutputTokens: 800,
+            maxOutputTokens: 400,
             // Gemini 3 works best at its default temperature
             ...(/gemini-3/.test(model) ? {} : { temperature: 0.4 }),
             ...(thinking ? { thinkingConfig: thinking } : {}),
@@ -842,7 +842,7 @@ async function streamModel(model, context, question, history, onDelta, firstByte
           systemInstruction: { parts: [{ text: systemText }] },
           contents,
           generationConfig: {
-            maxOutputTokens: 800,
+            maxOutputTokens: 400,
             ...(/gemini-3/.test(model) ? {} : { temperature: 0.4 }),
             ...(thinking ? { thinkingConfig: thinking } : {}),
           },
