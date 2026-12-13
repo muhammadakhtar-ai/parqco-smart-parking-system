@@ -68,7 +68,7 @@ function emailSlipInBackground(slip, user) {
     await sendMail({
       to: user.email,
       toName: user.name,
-      subject: `Parking slip ${slip.challanNumber}`,
+      subject: `PARQCO booking confirmed - parking slip ${slip.challanNumber} (PDF attached)`,
       html: slipEmailHtml(slip),
       attachments: [{ filename: `Parking-Slip-${slip.challanNumber}.pdf`, content: pdf }],
     });
@@ -128,7 +128,9 @@ export const createBooking = asyncHandler(async (req, res) => {
   // A new booking has no payment yet, so its displayStatus is "pending" (not "confirmed").
   const view = await withPaymentStatus(booking);
 
-  const slip = buildSlipData({ booking: view, user: req.user, slot });
+  // The emailed PDF slip carries the current admin-set parking location.
+  const location = await ParkingLocation.findOne({ key: 'parqco' }).lean().catch(() => null);
+  const slip = buildSlipData({ booking: view, user: req.user, slot, location });
   emailSlipInBackground(slip, req.user);
   broadcast('booking:update', { slotId });
 
