@@ -8,6 +8,7 @@ import * as bookings from '../controllers/bookingController.js';
 import * as sensors from '../controllers/sensorController.js';
 import * as predictions from '../controllers/predictionController.js';
 import * as admin from '../controllers/adminController.js';
+import * as location from '../controllers/locationController.js';
 import paymentRoutes from './payment.routes.js';
 import assistantRoutes from './assistant.routes.js';
 
@@ -50,6 +51,10 @@ router.get('/sensors', ...adminOnly, sensors.sensorOverview);
 router.get('/predictions/today', protect, predictions.todayForecast);
 router.get('/predictions/weekly', protect, predictions.weeklyPeaks);
 router.get('/predictions/slots', protect, predictions.slotPredictions);
+
+// Parking location on the map: public to read, admin-only to move
+router.get('/location', location.getLocation);
+router.put('/location', ...adminOnly, validate(location.locationSchema), location.updateLocation);
 
 // Admin
 router.get('/admin/stats', ...adminOnly, admin.getStats);

@@ -89,7 +89,7 @@ export default function ForgotPassword() {
       >
         <form onSubmit={handleVerify} className="form" noValidate>
           <Alert>{error}</Alert>
-          {info && <p role="status" style={{ color: '#067647', margin: 0 }}>{info}</p>}
+          {info && <p role="status" style={{ color: '#155c3f', margin: 0 }}>{info}</p>}
           <OtpInput value={otp} onChange={setOtp} disabled={submitting} />
           <button className="btn btn-primary btn-block" disabled={submitting}>
             {submitting ? 'Verifying…' : 'Verify code'}
@@ -115,11 +115,11 @@ export default function ForgotPassword() {
           <Alert>{error}</Alert>
           <label className="field">
             <span>New password</span>
-            <div style={{ position: 'relative' }}><input className="input" type={showNew ? 'text' : 'password'} autoComplete="new-password" placeholder="At least 8 characters" value={passwords.newPassword} onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })} style={{ paddingRight: '2.5rem' }} required /><button type="button" onClick={() => setShowNew(!showNew)} aria-label={showNew ? 'Hide password' : 'Show password'} style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 0, color: '#667085' }}>{showNew ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
+            <div style={{ position: 'relative' }}><input className="input" type={showNew ? 'text' : 'password'} autoComplete="new-password" placeholder="At least 8 characters" value={passwords.newPassword} onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })} style={{ paddingRight: '2.5rem' }} required /><button type="button" onClick={() => setShowNew(!showNew)} aria-label={showNew ? 'Hide password' : 'Show password'} style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 0, color: '#5f6672' }}>{showNew ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
           </label>
           <label className="field">
             <span>Confirm new password</span>
-            <div style={{ position: 'relative' }}><input className="input" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" placeholder="Repeat the password" value={passwords.confirm} onChange={(e) => setPasswords({ ...passwords, confirm: e.target.value })} style={{ paddingRight: '2.5rem' }} required /><button type="button" onClick={() => setShowConfirm(!showConfirm)} aria-label={showConfirm ? 'Hide password' : 'Show password'} style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 0, color: '#667085' }}>{showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
+            <div style={{ position: 'relative' }}><input className="input" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" placeholder="Repeat the password" value={passwords.confirm} onChange={(e) => setPasswords({ ...passwords, confirm: e.target.value })} style={{ paddingRight: '2.5rem' }} required /><button type="button" onClick={() => setShowConfirm(!showConfirm)} aria-label={showConfirm ? 'Hide password' : 'Show password'} style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 0, color: '#5f6672' }}>{showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
           </label>
           <button className="btn btn-primary btn-block" disabled={submitting}>
             {submitting ? 'Updating…' : 'Update password'}

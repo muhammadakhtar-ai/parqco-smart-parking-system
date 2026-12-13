@@ -2,22 +2,22 @@ import PDFDocument from 'pdfkit';
 import { slipStatusOf } from './bookingStatus.js';
 
 const C = {
-  navy: '#0F172A',
-  navySoft: '#1E293B',
-  orange: '#F59E0B',
-  text: '#0F172A',
-  label: '#64748B',
-  rowAlt: '#F8FAFC',
-  line: '#E2E8F0',
-  muted: '#94A3B8',
+  asphalt: '#171B21',
+  asphaltSoft: '#22272F',
+  paint: '#F2B705',
+  text: '#1B1F27',
+  label: '#5F6672',
+  rowAlt: '#F6F6F3',
+  line: '#E2E4DE',
+  muted: '#9AA1AB',
 };
 
 const STATUS_STYLE = {
-  confirmed: { bg: '#D1FAE5', fg: '#059669' },
-  paid: { bg: '#DBEAFE', fg: '#2563EB' },
-  pending: { bg: '#FEF3C7', fg: '#B45309' },
-  cancelled: { bg: '#FEE2E2', fg: '#DC2626' },
-  completed: { bg: '#E2E8F0', fg: '#475569' },
+  confirmed: { bg: '#E7F4EC', fg: '#155C3F' },
+  paid: { bg: '#E7EDFA', fg: '#274B96' },
+  pending: { bg: '#FDF0C2', fg: '#6E5200' },
+  cancelled: { bg: '#FDECEC', fg: '#8F2424' },
+  completed: { bg: '#E9EBE5', fg: '#454B55' },
 };
 
 const formatDateTime = (value) =>
@@ -53,7 +53,7 @@ const formatMoney = (n = 0) =>
  *   paid + time over     -> COMPLETED
  *   cancelled            -> CANCELLED
  */
-export function buildSlipData({ booking, user, slot }) {
+export function buildSlipData({ booking, user, slot, location }) {
   const floor = slot?.floor;
   const floorText = floor ? (/floor/i.test(String(floor)) ? String(floor) : `Floor ${floor}`) : '';
   const label = slipStatusOf(booking);
@@ -80,6 +80,8 @@ export function buildSlipData({ booking, user, slot }) {
     email: user?.email || '-',
     amount: booking.amount,
     bookedAt: booking.createdAt,
+    locationName: location?.name || '',
+    locationAddress: location?.address || '',
   };
 }
 
@@ -106,15 +108,41 @@ export function buildSlipPdf(slip) {
       ['Duration', slip.duration],
       ['Phone', slip.phone],
       ['Email', slip.email],
+      ...(slip.locationName
+        ? [['Location', slip.locationAddress ? `${slip.locationName}, ${slip.locationAddress}` : slip.locationName]]
+        : []),
     ];
 
     // ---------- Header ----------
-    doc.rect(0, 0, W, 113).fill(C.navy);
-    doc.font('Helvetica-Bold').fontSize(32).fillColor(C.orange).text('PARQCO', PAD, 22, { lineBreak: false });
-    doc.font('Helvetica').fontSize(12).fillColor(C.muted).text('Smart Parking System', PAD, 62, { lineBreak: false });
-    doc.roundedRect(PAD, 80, 138, 22, 4).fill(C.navySoft);
-    doc.font('Helvetica-Bold').fontSize(10).fillColor(C.orange)
-      .text('PARKING SLIP', PAD, 87, { width: 138, align: 'center', lineBreak: false });
+    // Asphalt band, road-marking yellow rule, drawn parking logo mark:
+    // a painted bay outline with the letter P, like real car park signage.
+    // Drawn with vectors so the slip never depends on an image file.
+    doc.rect(0, 0, W, 113).fill(C.asphalt);
+    doc.rect(0, 113, W, 4).fill(C.paint);
+
+    const logoX = PAD;
+    const logoY = 24;
+    const logoS = 64;
+    doc.roundedRect(logoX, logoY, logoS, logoS, 10).lineWidth(3).strokeColor(C.paint).stroke();
+    // Bay lines either side of the P
+    doc.moveTo(logoX + 12, logoY + 10).lineTo(logoX + 12, logoY + logoS - 10)
+      .lineWidth(2.5).strokeColor(C.paint).stroke();
+    doc.moveTo(logoX + logoS - 12, logoY + 10).lineTo(logoX + logoS - 12, logoY + logoS - 10)
+      .lineWidth(2.5).strokeColor(C.paint).stroke();
+    doc.font('Helvetica-Bold').fontSize(38).fillColor('#FFFFFF')
+      .text('P', logoX, logoY + 13, { width: logoS, align: 'center', lineBreak: false });
+
+    const wordX = logoX + logoS + 18;
+    doc.font('Helvetica-Bold').fontSize(34).fillColor('#FFFFFF')
+      .text('PARQCO', wordX, 26, { lineBreak: false });
+    doc.font('Helvetica').fontSize(12.5).fillColor(C.muted)
+      .text('Smart Parking Management System', wordX + 2, 68, { lineBreak: false });
+
+    const chipW = 138;
+    const chipX = W - PAD - chipW;
+    doc.roundedRect(chipX, 38, chipW, 34, 8).fill(C.paint);
+    doc.font('Helvetica-Bold').fontSize(13).fillColor(C.asphalt)
+      .text('PARKING SLIP', chipX, 48, { width: chipW, align: 'center', lineBreak: false });
 
     // ---------- Challan number + status badge ----------
     doc.font('Helvetica').fontSize(11).fillColor(C.label).text('CHALLAN NO.', PAD, 133, { lineBreak: false });
@@ -136,17 +164,18 @@ export function buildSlipPdf(slip) {
     rows.forEach(([key, value], i) => {
       if (i % 2 === 0) doc.rect(28, y, W - 56, ROW_H).fill(C.rowAlt);
       doc.font('Helvetica').fontSize(11.5).fillColor(C.label).text(`${key} :`, 44, y + 12, { lineBreak: false });
-      doc.font('Helvetica-Bold').fontSize(13).fillColor(C.text)
-        .text(String(value ?? '-'), 165, y + 11, { width: W - 165 - PAD, lineBreak: false });
+      const valueText = String(value ?? '-');
+      doc.font('Helvetica-Bold').fontSize(valueText.length > 52 ? 11.5 : 13).fillColor(C.text)
+        .text(valueText, 165, y + 11, { width: W - 165 - PAD, lineBreak: false, ellipsis: true });
       y += ROW_H;
     });
 
     // ---------- Amount box ----------
     y += 14;
-    doc.roundedRect(28, y, W - 56, 68, 12).fill(C.navy);
+    doc.roundedRect(28, y, W - 56, 68, 12).fill(C.asphalt);
     doc.font('Helvetica').fontSize(10.5).fillColor(C.muted)
       .text(slip.amountLabel || 'AMOUNT DUE', 47, y + 12, { lineBreak: false });
-    doc.font('Helvetica-Bold').fontSize(27).fillColor(C.orange)
+    doc.font('Helvetica-Bold').fontSize(27).fillColor(C.paint)
       .text(formatMoney(slip.amount), 47, y + 28, { lineBreak: false });
     doc.font('Helvetica').fontSize(10.5).fillColor(C.label)
       .text(`Booked ${formatDateTime(slip.bookedAt)}`, 0, y + 42, { width: W - 47, align: 'right', lineBreak: false });
@@ -168,8 +197,8 @@ export function buildSlipPdf(slip) {
       .text(`Booking ID : ${slip.bookingId}`, 0, y + 20, { width: W, align: 'center', lineBreak: false });
 
     // ---------- Footer ----------
-    doc.rect(0, H - 48, W, 3).fill(C.orange);
-    doc.rect(0, H - 45, W, 45).fill(C.navy);
+    doc.rect(0, H - 48, W, 3).fill(C.paint);
+    doc.rect(0, H - 45, W, 45).fill(C.asphalt);
     doc.font('Helvetica').fontSize(9.5).fillColor(C.muted)
       .text('PARQCO  •  Smart Parking System  •  Valid for booked slot only', 0, H - 28, {
         width: W,

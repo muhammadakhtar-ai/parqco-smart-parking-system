@@ -1,8 +1,6 @@
-// PARQCO parking location — shown on the Location page (Leaflet + OpenStreetMap, 100% free).
-// Default: Baghdad-ul-Jadeed Campus, The Islamia University of Bahawalpur.
-// (Campus bounds published by IUB researchers: lat 29.376–29.381, lng 71.754–71.772.)
-// To pin YOUR exact parking gate: open Google Maps, right-click the spot,
-// click the two numbers to copy them, and paste them here.
+// Built-in default parking location, used only until the server value loads
+// or if the API is unreachable. The live location is managed by the admin
+// in Admin -> Location and served from GET /api/location.
 export const PARKING = {
   name: 'PARQCO Parking',
   address: 'Baghdad-ul-Jadeed Campus, Hasilpur Road, Bahawalpur, Punjab, Pakistan',

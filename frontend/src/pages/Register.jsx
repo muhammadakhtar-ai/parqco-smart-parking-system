@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import AuthShell from '../components/AuthShell.jsx';
 import { Alert } from '../components/Feedback.jsx';
 import OtpInput from '../components/OtpInput.jsx';
@@ -16,6 +17,7 @@ export default function Register() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [secondsLeft, restartTimer] = useCountdown(60);
 
   const update = (field) => (event) => setForm({ ...form, [field]: event.target.value });
@@ -72,7 +74,7 @@ export default function Register() {
       >
         <form onSubmit={handleVerify} className="form" noValidate>
           <Alert>{error}</Alert>
-          {info && <p role="status" style={{ color: '#067647', margin: 0 }}>{info}</p>}
+          {info && <p role="status" style={{ color: '#155c3f', margin: 0 }}>{info}</p>}
           <OtpInput value={otp} onChange={setOtp} disabled={submitting} />
           <button className="btn btn-primary btn-block" disabled={submitting || otp.length !== 6}>
             {submitting ? 'Verifying…' : 'Verify and create account'}
@@ -109,7 +111,12 @@ export default function Register() {
         </label>
         <label className="field">
           <span>Password</span>
-          <input className="input" type="password" autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={update('password')} required />
+          <span className="password-field">
+            <input className="input" type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={update('password')} required />
+            <button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+              {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+            </button>
+          </span>
         </label>
         <button className="btn btn-primary btn-block" disabled={submitting}>
           {submitting ? 'Sending code…' : 'Send verification code'}

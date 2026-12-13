@@ -11,11 +11,13 @@ import Dashboard from './pages/Dashboard.jsx';
 import BookSlot from './pages/BookSlot.jsx';
 import MyBookings from './pages/MyBookings.jsx';
 import Predictions from './pages/Predictions.jsx';
+import Location from './pages/Location.jsx';
 import AdminOverview from './pages/admin/AdminOverview.jsx';
 import AdminSlots from './pages/admin/AdminSlots.jsx';
 import AdminBookings from './pages/admin/AdminBookings.jsx';
 import AdminUsers from './pages/admin/AdminUsers.jsx';
 import AdminSensors from './pages/admin/AdminSensors.jsx';
+import AdminLocation from './pages/admin/AdminLocation.jsx';
 
 /** Blocks a page until the user is signed in (and has the right role, if one is required). */
 function RequireAuth({ role }) {
@@ -44,6 +46,7 @@ export default function App() {
     <Routes>
       <Route element={<SiteLayout />}>
         <Route path="/" element={<Landing />} />
+        <Route path="/location" element={<Location />} />
         <Route element={<RequireAuth />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/book" element={<BookSlot />} />
@@ -63,6 +66,7 @@ export default function App() {
           <Route path="/admin/bookings" element={<AdminBookings />} />
           <Route path="/admin/users" element={<AdminUsers />} />
           <Route path="/admin/sensors" element={<AdminSensors />} />
+          <Route path="/admin/location" element={<AdminLocation />} />
         </Route>
       </Route>
 

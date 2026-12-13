@@ -18,12 +18,13 @@ export default function Navbar() {
   const links = user
     ? [
         { to: '/dashboard', label: 'Live lot' },
-        { to: '/book', label: 'Book a slot' },
+        { to: '/book', label: 'Book a bay' },
         { to: '/bookings', label: 'My bookings' },
         { to: '/predictions', label: 'Forecast' },
+        { to: '/location', label: 'Location' },
         ...(user.role === 'admin' ? [{ to: '/admin', label: 'Admin' }] : []),
       ]
-    : [];
+    : [{ to: '/location', label: 'Location' }];
 
   return (
     <header className="navbar">

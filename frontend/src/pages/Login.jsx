@@ -47,7 +47,7 @@ export default function Login() {
       footer={<>New to PARQCO? <Link to="/register">Create an account</Link></>}
     >
       <form onSubmit={handleSubmit} className="form" noValidate>
-        {notice && <p role="status" style={{ color: '#067647', margin: 0 }}>{notice}</p>}
+        {notice && <p role="status" style={{ color: '#155c3f', margin: 0 }}>{notice}</p>}
         <Alert>{error}</Alert>
         <label className="field">
           <span>Email</span>
@@ -55,7 +55,7 @@ export default function Login() {
         </label>
         <label className="field">
           <span>Password</span>
-          <span style={{ position: 'relative', display: 'block' }}><input className="input" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password" value={form.password} onChange={update('password')} required style={{ paddingRight: '2.6rem' }} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} style={{ position: 'absolute', right: '0.55rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', color: '#667085' }}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span>
+          <span style={{ position: 'relative', display: 'block' }}><input className="input" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password" value={form.password} onChange={update('password')} required style={{ paddingRight: '2.6rem' }} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} style={{ position: 'absolute', right: '0.55rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', color: '#5f6672' }}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span>
         </label>
         <div style={{ textAlign: 'right', marginTop: '-0.25rem' }}>
           <Link to="/forgot-password">Forgot password?</Link>

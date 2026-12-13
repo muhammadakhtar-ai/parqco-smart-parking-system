@@ -1,104 +1,168 @@
-import { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import api from '../api.js';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { MapPin, Navigation, Search, LocateFixed } from 'lucide-react';
+import api from '../api/client.js';
+import { socket } from '../api/socket.js';
+import ParkingMap, { distanceKm, searchPlaces } from '../components/ParkingMap.jsx';
 import { PARKING } from '../config.js';
 
-// Vite breaks Leaflet's default marker paths — wire the bundled images explicitly.
-L.Icon.Default.mergeOptions({ iconRetinaUrl: markerIcon2x, iconUrl: markerIcon, shadowUrl: markerShadow });
-
-function FlyTo({ pos }) {
-  const map = useMap();
-  useEffect(() => { if (pos) map.flyTo(pos, 16); }, [pos, map]);
-  return null;
-}
-
-function distanceKm(a, b) {
-  const R = 6371, rad = (d) => (d * Math.PI) / 180;
-  const dLat = rad(b[0] - a[0]), dLng = rad(b[1] - a[1]);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLng / 2) ** 2;
-  return (2 * R * Math.asin(Math.sqrt(h))).toFixed(2);
-}
-
+/**
+ * Public map page. Anyone can find the car park before creating an
+ * account. The pin comes from the server, so when an admin moves the
+ * location it changes here immediately, including on open pages.
+ */
 export default function Location() {
-  const [stats, setStats] = useState(null);
+  const [location, setLocation] = useState(PARKING);
+  const [summary, setSummary] = useState(null);
   const [userPos, setUserPos] = useState(null);
-  const [geoMsg, setGeoMsg] = useState('');
-  const lot = [PARKING.lat, PARKING.lng];
-  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${PARKING.lat},${PARKING.lng}`;
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${PARKING.lat},${PARKING.lng}`;
+  const [focus, setFocus] = useState(null);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
-    api.get('/slots/stats').then(({ data }) => setStats(data)).catch(() => {});
+    api.get('/location')
+      .then(({ data }) => setLocation(data.location))
+      .catch(() => { /* keep the built-in default pin */ });
+    api.get('/slots/summary')
+      .then(({ data }) => setSummary(data.summary))
+      .catch(() => {});
+
+    const onMoved = (next) => setLocation(next);
+    socket.on('location:updated', onMoved);
+    return () => socket.off('location:updated', onMoved);
   }, []);
 
+  const runSearch = useCallback(async (event) => {
+    event.preventDefault();
+    const text = query.trim();
+    if (!text) return;
+    setSearching(true);
+    setMessage('');
+    try {
+      const found = await searchPlaces(text, location);
+      setResults(found);
+      if (found.length === 0) setMessage(`No place found for "${text}". Try a city, road or landmark name.`);
+    } catch {
+      setResults([]);
+      setMessage('Place search is unavailable right now. The parking pin is still on the map.');
+    } finally {
+      setSearching(false);
+    }
+  }, [query, location]);
+
   const findMe = () => {
-    if (!navigator.geolocation) { setGeoMsg('Your browser does not support location.'); return; }
-    setGeoMsg('Locating you…');
+    if (!navigator.geolocation) {
+      setMessage('Your browser does not support location.');
+      return;
+    }
+    setMessage('Finding your location…');
     navigator.geolocation.getCurrentPosition(
-      (p) => { setUserPos([p.coords.latitude, p.coords.longitude]); setGeoMsg(''); },
-      () => setGeoMsg('Could not get your location — please allow location access.'),
-      { timeout: 10000 },
+      (p) => {
+        const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+        setUserPos(pos);
+        setFocus({ ...pos, zoom: 14 });
+        setMessage('');
+      },
+      () => setMessage('Could not get your location. Please allow location access in the browser.'),
+      { timeout: 10000 }
     );
   };
 
-  return (
-    <div>
-      <h2>📍 Parking Location</h2>
-      <p className="muted">{PARKING.name} · {PARKING.address}</p>
+  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${location.lat},${location.lng}`;
+  const popupHtml = `<strong>${location.name}</strong><br>${location.address}`
+    + (summary ? `<br><strong>${summary.available} of ${summary.total} bays free</strong> right now` : '');
 
-      {stats && (
-        <div className="statrow">
-          <div className="stat"><b>{stats.total}</b><span>Total slots</span></div>
-          <div className="stat ok"><b>{stats.available}</b><span>Free right now</span></div>
-          <div className="stat bad"><b>{stats.occupied}</b><span>Occupied</span></div>
-          <div className="stat"><b>{stats.occupancyPct}%</b><span>Full</span></div>
+  return (
+    <div className="container page">
+      <div className="page-header">
+        <div>
+          <h1>Parking location</h1>
+          <p>{location.name} · {location.address}</p>
+          {(location.openingHours || location.phone) && (
+            <p className="small muted">
+              {[location.openingHours, location.phone].filter(Boolean).join(' · ')}
+            </p>
+          )}
         </div>
+        {summary && (
+          <span className="live-badge">
+            <span className="live-dot" /> {summary.available} of {summary.total} bays free
+          </span>
+        )}
+      </div>
+
+      <form className="map-search" onSubmit={runSearch}>
+        <label className="map-search__field">
+          <Search size={18} aria-hidden="true" />
+          <input
+            className="input"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search a place, road or landmark near the parking"
+            aria-label="Search a place"
+          />
+        </label>
+        <button type="submit" className="btn btn-primary" disabled={searching}>
+          {searching ? 'Searching…' : 'Search'}
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={findMe}>
+          <LocateFixed size={17} /> My location
+        </button>
+      </form>
+
+      {results.length > 0 && (
+        <ul className="map-results">
+          {results.map((place) => (
+            <li key={`${place.lat},${place.lng}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  setResults([]);
+                  setFocus({ lat: place.lat, lng: place.lng, zoom: 15 });
+                }}
+              >
+                <MapPin size={16} aria-hidden="true" />
+                <span>{place.label}</span>
+                <span className="muted small">{distanceKm(place, location).toFixed(1)} km from parking</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
 
-      <div className="mapbox">
-        <MapContainer center={lot} zoom={16} scrollWheelZoom>
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <Circle center={lot} radius={130} pathOptions={{ color: '#0d9488', fillColor: '#0d9488', fillOpacity: 0.12 }} />
-          <Marker position={lot}>
-            <Popup>
-              <b>{PARKING.name}</b><br />
-              {PARKING.address}<br />
-              {stats ? <>🅿️ {stats.available} of {stats.total} bays free right now</> : 'Loading live availability…'}
-            </Popup>
-          </Marker>
-          {userPos && (
-            <Marker position={userPos}>
-              <Popup>You are here — about {distanceKm(userPos, lot)} km from the parking lot.</Popup>
-            </Marker>
-          )}
-          <FlyTo pos={userPos} />
-        </MapContainer>
+      {message && <p className="map-message" role="status">{message}</p>}
+
+      <ParkingMap
+        position={location}
+        radius={location.areaRadiusMeters || 130}
+        popupHtml={popupHtml}
+        userPosition={userPos}
+        focus={focus}
+      />
+
+      <div className="map-actions">
+        <a className="btn btn-primary" href={directionsUrl} target="_blank" rel="noreferrer">
+          <Navigation size={17} /> Get directions
+        </a>
+        <button type="button" className="btn btn-outline" onClick={() => setFocus({ lat: location.lat, lng: location.lng, zoom: 16 })}>
+          <MapPin size={17} /> Show parking pin
+        </button>
+        <Link className="btn btn-ghost" to="/book">Book a bay</Link>
       </div>
 
-      <div className="btnrow">
-        <a href={directionsUrl} target="_blank" rel="noreferrer"><button>🧭 Get directions</button></a>
-        <a href={mapsUrl} target="_blank" rel="noreferrer"><button className="btn-amber">Open in Google Maps</button></a>
-        <button onClick={findMe}>📍 Show my location</button>
-      </div>
-      {geoMsg && <p className="muted">{geoMsg}</p>}
-      {userPos && <p className="peak">You are about {distanceKm(userPos, lot)} km from the parking lot.</p>}
-      <p className="muted">Map: Leaflet + OpenStreetMap (free, no API key). The teal circle is the parking area — the pin sits at the campus centre by default; the exact gate can be set in <i>src/config.js</i>.</p>
+      {userPos && (
+        <p className="map-message">
+          You are about <strong>{distanceKm(userPos, location).toFixed(2)} km</strong> from {location.name}.
+        </p>
+      )}
 
-      <div className="photocard">
-        <img src="/images/hero-aerial.jpg" alt="Aerial view of the campus parking area" />
-        <div className="pc-in">
-          <h3>The lot from above 🛰️</h3>
-          <p>Baghdad-ul-Jadeed Campus, Hasilpur Road — about 8 km from Bahawalpur city centre. Head to the main gate and follow the PARQCO signs to Zone A.</p>
-        </div>
-      </div>
+      <p className="muted small map-note">
+        Map by Leaflet and OpenStreetMap. The yellow circle marks the parking
+        area. The pin is set by the parking operator and is always current.
+      </p>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import Booking from '../models/Booking.js';
+import ParkingLocation from '../models/ParkingLocation.js';
 import Slot from '../models/Slot.js';
 import User from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -188,12 +189,13 @@ export const getSlip = asyncHandler(async (req, res) => {
       )) || (await Booking.findById(booking._id));
   }
 
-  const [owner, slot, view] = await Promise.all([
+  const [owner, slot, view, location] = await Promise.all([
     User.findById(booking.user),
     Slot.findOne({ slotId: booking.slotId }),
     withPaymentStatus(booking), // adds paymentStatus + displayStatus (pending / paid / confirmed)
+    ParkingLocation.findOne({ key: 'parqco' }),
   ]);
-  const slip = buildSlipData({ booking: view, user: owner, slot });
+  const slip = buildSlipData({ booking: view, user: owner, slot, location });
 
   if (req.query.format === 'json') return res.json({ success: true, slip });
 

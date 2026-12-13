@@ -1,11 +1,11 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Radio, MapPinned, CalendarCheck, LineChart, ShieldCheck, Smartphone } from 'lucide-react';
 import api from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import AboutSection from '../components/AboutSection.jsx';
 
-/** Turns the public summary numbers into a list of bay statuses for the hero illustration. */
+/** Turns the public summary numbers into a list of bay statuses for the hero board. */
 function buildHeroBays(summary, count = 60) {
   if (!summary || !summary.total) return Array(count).fill('available');
   const scale = count / summary.total;
@@ -24,17 +24,17 @@ function buildHeroBays(summary, count = 60) {
 }
 
 const steps = [
-  { icon: Radio, title: 'Sensors watch every bay', text: 'A virtual sensor on each slot reports whether a car is there, within seconds.' },
-  { icon: MapPinned, title: 'You see the live map', text: 'The dashboard shows which bays are free on every floor, with no refresh needed.' },
-  { icon: CalendarCheck, title: 'Reserve your bay', text: 'Pick a time and a slot. Nobody else can book it for those hours.' },
-  { icon: LineChart, title: 'Plan with the forecast', text: 'Our model learns from past occupancy and tells you when the lot will be busy.' },
+  { icon: Radio, title: 'Sensors watch every bay', text: 'A sensor on each bay reports whether a car is parked there. Changes reach the server within seconds.' },
+  { icon: MapPinned, title: 'Drivers see the live map', text: 'The dashboard shows which bays are free on every floor. It updates on its own, no refresh needed.' },
+  { icon: CalendarCheck, title: 'Reserve before arriving', text: 'Pick a bay and a time. The system holds it for those hours and will not sell it twice.' },
+  { icon: LineChart, title: 'Plan around the busy hours', text: 'The forecast is worked out from past occupancy, so drivers and operators can see when the lot fills up.' },
 ];
 
 const features = [
-  { icon: Radio, title: 'Real-time slot detection', text: 'Virtual IoT sensors push every change to the server instantly.' },
-  { icon: LineChart, title: 'AI peak-hour forecasts', text: 'Hourly occupancy predictions with a confidence score, based on the lot’s sensor history.' },
-  { icon: Smartphone, title: 'Works on any screen', text: 'A responsive web app for drivers on phones and for staff at the front desk.' },
-  { icon: ShieldCheck, title: 'Admin control panel', text: 'Manage slots, bookings, users and sensor health from one place.' },
+  { icon: Radio, title: 'Live bay status', text: 'Virtual IoT sensors report every change as it happens, bay by bay, floor by floor.' },
+  { icon: LineChart, title: 'Occupancy forecast', text: 'Hourly predictions from the lot\u2019s own sensor history, with the expected busy windows marked clearly.' },
+  { icon: Smartphone, title: 'Works on any screen', text: 'One responsive web app for drivers on their phones and for staff at the front desk.' },
+  { icon: ShieldCheck, title: 'Admin control panel', text: 'Slots, bookings, users and sensor health managed from one place, with manual override when staff need it.' },
 ];
 
 export default function Landing() {
@@ -55,12 +55,13 @@ export default function Landing() {
           <div className="hero__copy">
             <h1>Know which bay is free before you leave home.</h1>
             <p>
-              PARQCO connects virtual sensors in every parking slot to a live map, instant booking and an AI forecast of
-              the busiest hours. Less circling, less waiting, less traffic.
+              PARQCO connects the sensors in every bay to a live map, online
+              reservations and a forecast of the busiest hours. Drivers stop
+              circling, and operators can finally see how their car park is used.
             </p>
             <div className="hero__cta">
-              <Link to={primaryTarget} className="btn btn-primary btn-lg">{user ? 'Open the live lot' : 'Create a free account'}</Link>
-              <Link to={user ? '/book' : '/login'} className="btn btn-outline btn-lg">{user ? 'Book a slot' : 'Sign in'}</Link>
+              <Link to={primaryTarget} className="btn btn-primary btn-lg">{user ? 'Open the live lot' : 'Create an account'}</Link>
+              <Link to={user ? '/book' : '/login'} className="btn btn-outline btn-lg">{user ? 'Book a bay' : 'Sign in'}</Link>
             </div>
             {summary && (
               <dl className="hero__numbers">
@@ -73,21 +74,21 @@ export default function Landing() {
 
           <div className="hero__board" aria-hidden="true">
             <div className="hero__board-head">
-              <span className="live-dot" /> Live lot preview
+              <span className="live-dot" /> Live availability
             </div>
             <div className="hero__bays">
               {bays.map((status, index) => (
-                <span key={index} className={`mini-bay mini-bay--${status}`} style={{ animationDelay: `${index * 45}ms` }} />
+                <span key={index} className={`mini-bay mini-bay--${status}`} />
               ))}
             </div>
-            <div className="hero__board-foot">Drawn from this lot’s real occupancy</div>
+            <div className="hero__board-foot">Based on the lot&rsquo;s current occupancy</div>
           </div>
         </div>
       </section>
 
       <section className="section">
         <div className="container">
-          <h2 className="section__title">From sensor to your screen in four steps</h2>
+          <h2 className="section__title">How it works</h2>
           <ol className="steps">
             {steps.map(({ icon: Icon, title, text }, index) => (
               <li key={title} className="steps__item">
@@ -104,8 +105,11 @@ export default function Landing() {
       <section className="section section--tint">
         <div className="container features">
           <div>
-            <h2 className="section__title">Built for lots that are always busy</h2>
-            <p className="section__lead">Universities, malls, hospitals and offices use PARQCO to keep drivers moving and to understand how their parking is really used.</p>
+            <h2 className="section__title">Built for car parks that fill up early</h2>
+            <p className="section__lead">
+              Universities, malls, hospitals and offices run PARQCO to keep
+              drivers moving and to understand how their parking is really used.
+            </p>
           </div>
           <ul className="features__list">
             {features.map(({ icon: Icon, title, text }) => (
@@ -125,8 +129,8 @@ export default function Landing() {
 
       <section className="section">
         <div className="container cta-band">
-          <h2>Ready to stop circling the car park?</h2>
-          <Link to={primaryTarget} className="btn btn-primary btn-lg">{user ? 'Go to dashboard' : 'Get started'}</Link>
+          <h2>Stop circling. Check the map first.</h2>
+          <Link to={primaryTarget} className="btn btn-primary btn-lg">{user ? 'Go to dashboard' : 'Create an account'}</Link>
         </div>
       </section>
     </>
