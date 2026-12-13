@@ -355,6 +355,10 @@ export async function buildContext({ user, from, to }) {
           mapPage: '/location',
           lastUpdated: null,
         },
+    adminContact: {
+      email: process.env.ADMIN_CONTACT_EMAIL || 'akhtardhandla@gmail.com',
+      phone: savedPlace?.phone || null,
+    },
     hints: buildHints({ myBookings, emptyCount, soonest }),
   };
 
@@ -635,7 +639,15 @@ function fallbackAnswer(c, question = '', history = []) {
   }
   if (intent.thanks) return "You're welcome! Let me know if you need anything else about your parking.";
   if (intent.greeting) return helpAnswer(c);
-  return "I'm not sure about that one. I can help with free slots, the cheapest or best slot, prices, where your vehicle is parked, payments, when to leave, and how to book or cancel.";
+  const contact = c.adminContact ?? {};
+  const lines = [
+    "Sorry, I don't know the answer to that one.",
+    'Please contact the parking admin:',
+  ];
+  if (contact.phone) lines.push(`- Phone: **${contact.phone}**`);
+  if (contact.email) lines.push(`- Email: **${contact.email}**`);
+  lines.push('I can also help with free slots, the cheapest or best slot, prices, where your vehicle is parked, payments, parking location, and how to book.');
+  return lines.join('\n');
 }
 
 /** Follow-up buttons shown under the answer (decided by code, so they are always relevant). */
@@ -691,7 +703,8 @@ Combine them when it helps. Example: "How do I pay?" -> explain from KNOWLEDGE, 
 SOURCE OF TRUTH
 - Never invent slot ids, zones, floors, counts, prices, times, plates, payment states, policies or contact details.
 - Formatted text fields (parkingLocation, freeSlotRanges, pricePerHour, window.text, time, endsAt, timeLeft, recommendations, soonestToFree) can be copied exactly. Do not recount or expand ranges.
-- If neither source has the answer (for example refunds, phone numbers, opening hours), say you don't have that information and suggest asking the parking admin. For live numbers you cannot find, say: "I don't have the latest data on that right now. Please check the live parking map or try again in a moment."
+- If neither source has the answer, do not guess. Say sorry in one line, then tell the client to contact the parking admin and write the admin contact from adminContact: the phone number when present, and the email. Example: "Please contact the parking admin. Phone: **...** Email: **...**" Always write the email. Write the phone only when adminContact.phone is present.
+- For live numbers you cannot find, say: "I don't have the latest data on that right now. Please check the live parking map or try again in a moment." Then also give the admin contact the same way.
 
 CONVERSATION
 - You can see the recent chat messages. Use them to understand follow-ups such as "and the price?", "what about Floor 2?", "is that one paid?" or "ok book it".
