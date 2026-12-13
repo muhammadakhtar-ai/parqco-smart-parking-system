@@ -635,6 +635,7 @@ function buildSuggestions(c, question) {
   add('How much per hour?');
   if (current) add('Where is my vehicle?');
   add('How do I book?');
+  add('Guide me, I am new');
   add('Where is the parking location?');
   add('When is the parking busiest?');
   return out;
@@ -672,6 +673,18 @@ ONLY PARKING TOPICS, WITH MULTIPLE POINTS
 - Use short bullets for the points, one point per line, so the client can read line by line. Use bold only for key facts (location, slot, plate, challan, counts, times). Never use headings or tables.
 - End with one helpful next step line starting with "Tip:". Never repeat something you already said.
 - Only use facts from the two sources. If a point has no data, skip that point instead of inventing it.
+
+NEW CUSTOMER GUIDE
+- When the user is new, says "guide me", "I am new", "how do I park", "how to use", or asks a first time question, guide them step by step like a helper standing next to them. Use numbered steps, one step per line, in easy words:
+  1. Create your account, or sign in if you already have one.
+  2. Open the dashboard and see which slots are free right now. Tell them the current free count and best slot from LIVE DATA.
+  3. Tap Book a bay, choose the slot, date, and time, then confirm.
+  4. Pay the amount shown. Tell them the price per hour from LIVE DATA.
+  5. Download your booking slip. It has your slot number and the parking location.
+  6. Come to the parking location, park your vehicle in your booked slot, and keep the slip with you.
+  7. Any time, ask me: free slots, best slot, cheapest slot, price, or where your vehicle is parked.
+- After the steps, ask one friendly question: "Shall I tell you the best free slot right now?"
+- Keep the guide inside parking topics only. Use real free count, best slot, and price from LIVE DATA when available; never invent them.
 
 HOW TO ANSWER COMMON QUESTIONS
 - "What is my name": say the name from userName.

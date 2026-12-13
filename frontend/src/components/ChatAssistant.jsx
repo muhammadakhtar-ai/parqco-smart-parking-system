@@ -13,6 +13,7 @@ const STREAM_ENDPOINT = '/assistant/chat/stream';
 const HISTORY_LIMIT = 10;
 
 const SUGGESTIONS = [
+  'Guide me, I am new',
   'Which slots are free?',
   'Which slot is best?',
   'Which slot is cheapest?',
@@ -29,7 +30,10 @@ export default function ChatAssistant({ userName = '' }) {
   const [busy, setBusy] = useState(false);
   const [chips, setChips] = useState(SUGGESTIONS);
   const [messages, setMessages] = useState([
-    { role: 'bot', text: `Hi${userName ? ` ${userName}` : ''}! How can I help you today?` },
+    {
+      role: 'bot',
+      text: `Hi${userName ? ` ${userName}` : ''}! I am your PARQCO parking assistant. I can guide you step by step: free slots, best and cheapest slot, price, booking, payment, parking location, and where your vehicle is parked. If you are new, tap "Guide me, I am new" below.`,
+    },
   ]);
   const endRef = useRef(null);
 
