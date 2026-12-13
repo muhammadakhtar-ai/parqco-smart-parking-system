@@ -29,7 +29,7 @@ export default function AdminLayout() {
           ))}
         </nav>
         <div className="admin__footer">
-          <NavLink to="/dashboard"><ArrowLeft size={18} /><span>Back to site</span></NavLink>
+          <NavLink to="/dashboard" className="admin__back"><ArrowLeft size={18} /><span>Go to dashboard</span></NavLink>
           <button onClick={() => { logout(); navigate('/'); }}><LogOut size={18} /><span>Sign out</span></button>
           <p className="admin__who">{user.name}</p>
         </div>

@@ -533,7 +533,11 @@ button { font-family: inherit; }
 
 .admin__nav a.active { background: var(--paint); color: var(--asphalt); }
 
-.admin__footer { margin-top: auto; }
+.admin__footer { margin-top: auto; border-top: 1px solid var(--asphalt-3); padding-top: 0.9rem; }
+
+.admin__footer a.admin__back { color: var(--paint); }
+
+.admin__footer a.admin__back:hover { color: #fff; }
 
 .admin__who { padding: 0.5rem 0.8rem 0; font-size: 0.82rem; color: #8b919b; }
 
@@ -560,7 +564,7 @@ button { font-family: inherit; }
   .admin__sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
   .admin__nav { grid-auto-flow: column; overflow-x: auto; width: 100%; order: 3; }
   .admin__footer { margin: 0 0 0 auto; grid-auto-flow: column; }
-  .admin__footer span, .admin__who { display: none; }
+  .admin__who { display: none; }
 }
 
 @media (max-width: 560px) {
