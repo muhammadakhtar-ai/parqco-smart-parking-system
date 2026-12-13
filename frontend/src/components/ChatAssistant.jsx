@@ -83,6 +83,28 @@ export default function ChatAssistant({ userName = '' }) {
         return next;
       });
 
+    // Typewriter: reveal the answer word by word, line by line, never all at
+    // once. A big backlog reveals faster, so the total wait stays short.
+    let pending = '';
+    let streamDone = false;
+    const typewriter = new Promise((resolve) => {
+      const tick = () => {
+        if (pending) {
+          const words = pending.match(/\S+\s*/g) || [pending];
+          const take = pending.length > 240 ? 6 : pending.length > 90 ? 3 : 1;
+          const piece = words.slice(0, take).join('');
+          pending = pending.slice(piece.length);
+          append(piece);
+          setTimeout(tick, 28);
+        } else if (!streamDone) {
+          setTimeout(tick, 28);
+        } else {
+          resolve();
+        }
+      };
+      tick();
+    });
+
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -97,10 +119,12 @@ export default function ChatAssistant({ userName = '' }) {
         if (!line.trim()) continue;
         let event;
         try { event = JSON.parse(line); } catch { continue; }
-        if (event.type === 'delta' && event.text) { full += event.text; append(event.text); }
+        if (event.type === 'delta' && event.text) { full += event.text; pending += event.text; }
         if (event.type === 'error') throw new Error(event.message || 'assistant unavailable');
       }
     }
+    streamDone = true;
+    await typewriter;
     if (!full.trim()) {
       setMessages((list) => list.slice(0, -1));
       return '';
