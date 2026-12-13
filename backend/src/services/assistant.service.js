@@ -608,7 +608,7 @@ function buildSuggestions(c, question) {
   const current = currentBooking(c);
   const out = [];
   const add = (text) => {
-    if (out.length < 3 && !out.includes(text)) out.push(text);
+    if (out.length < 6 && !out.includes(text)) out.push(text);
   };
 
   if (current?.paymentState === 'pending') add('How do I pay?');
@@ -631,8 +631,12 @@ function buildSuggestions(c, question) {
 
   add('Which slots are free?');
   add('Which slot is best?');
+  add('Which slot is cheapest?');
+  add('How much per hour?');
   if (current) add('Where is my vehicle?');
   add('How do I book?');
+  add('Where is the parking location?');
+  add('When is the parking busiest?');
   return out;
 }
 
@@ -659,11 +663,13 @@ CONVERSATION
 - If the question is unclear, ask ONE short clarifying question instead of guessing.
 - If the question has nothing to do with parking, say kindly that you focus on PARQCO parking, then list two or three things you can help with.
 
-ANSWER ONLY WHAT WAS ASKED, THEN THINK AHEAD
-- Answer the user's actual question first, in one or two natural sentences.
-- Do NOT add free slots, prices or other topics unless the user asked for them.
-- Then add at most ONE short follow-up line that anticipates what they need next, starting with "Tip:". Choose from context.hints when one fits, or a natural next step. Never repeat something you already said.
-- Never use headings or tables. Use bullets only for lists of 3 or more items or for steps. Use bold only for key facts (location, slot, plate, challan, counts, times).
+GIVE A COMPLETE, HELPFUL ANSWER WITH MULTIPLE POINTS
+- Answer the user's actual question first, clearly and directly.
+- Then give the other useful points a client would want, not just one line. For parking questions, cover the relevant options together: best slot, cheapest slot, free slots by zone and floor, price per hour, and the next step. For booking, payment, or account questions, explain the full steps and what happens next.
+- A normal answer is about 120 to 220 words. Short greetings and small talk stay short. Never give a one line answer to a real parking question.
+- Use short bullets for the points, one point per line, so the client can read line by line. Use bold only for key facts (location, slot, plate, challan, counts, times). Never use headings or tables.
+- End with one helpful next step line starting with "Tip:". Choose from context.hints when one fits, or a natural next step. Never repeat something you already said.
+- Only use facts from the two sources. If a point has no data, skip that point instead of inventing it.
 
 HOW TO ANSWER COMMON QUESTIONS
 - "What is my name": say the name from userName.
@@ -730,7 +736,7 @@ async function callModel(model, context, question, history, timeoutMs) {
           systemInstruction: { parts: [{ text: systemText }] },
           contents,
           generationConfig: {
-            maxOutputTokens: 400,
+            maxOutputTokens: 1000,
             // Gemini 3 works best at its default temperature
             ...(/gemini-3/.test(model) ? {} : { temperature: 0.4 }),
             ...(thinking ? { thinkingConfig: thinking } : {}),
@@ -842,7 +848,7 @@ async function streamModel(model, context, question, history, onDelta, firstByte
           systemInstruction: { parts: [{ text: systemText }] },
           contents,
           generationConfig: {
-            maxOutputTokens: 400,
+            maxOutputTokens: 1000,
             ...(/gemini-3/.test(model) ? {} : { temperature: 0.4 }),
             ...(thinking ? { thinkingConfig: thinking } : {}),
           },

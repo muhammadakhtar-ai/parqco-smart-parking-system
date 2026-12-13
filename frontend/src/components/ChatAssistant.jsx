@@ -10,19 +10,24 @@ const CHAT_ENDPOINT = '/assistant/chat';
 const STREAM_ENDPOINT = '/assistant/chat/stream';
 
 // How many previous messages are sent so the assistant understands follow-ups.
-const HISTORY_LIMIT = 6;
+const HISTORY_LIMIT = 10;
 
 const SUGGESTIONS = [
-  'Which slot should I park?',
-  'Where is my vehicle?',
+  'Which slots are free?',
+  'Which slot is best?',
+  'Which slot is cheapest?',
   'How much per hour?',
-  'Is my payment paid?',
+  'Where is my vehicle?',
+  'How do I book?',
+  'Where is the parking location?',
+  'When is the parking busiest?',
 ];
 
 export default function ChatAssistant({ userName = '' }) {
   const [open, setOpen] = useState(true);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [chips, setChips] = useState(SUGGESTIONS);
   const [messages, setMessages] = useState([
     { role: 'bot', text: `Hi${userName ? ` ${userName}` : ''}! How can I help you today?` },
   ]);
@@ -120,6 +125,9 @@ export default function ChatAssistant({ userName = '' }) {
         let event;
         try { event = JSON.parse(line); } catch { continue; }
         if (event.type === 'delta' && event.text) { full += event.text; pending += event.text; }
+        if (event.type === 'done' && Array.isArray(event.suggestions) && event.suggestions.length) {
+          setChips(event.suggestions);
+        }
         if (event.type === 'error') throw new Error(event.message || 'assistant unavailable');
       }
     }
@@ -158,7 +166,7 @@ export default function ChatAssistant({ userName = '' }) {
 
           {messages.length === 1 && (
             <div className="chat__chips">
-              {SUGGESTIONS.map((s) => (
+              {chips.map((s) => (
                 <button key={s} type="button" className="chat__chip" onClick={() => send(s)}>
                   {s}
                 </button>
