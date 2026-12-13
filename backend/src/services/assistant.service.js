@@ -1,6 +1,7 @@
 import Booking from '../models/Booking.js';
 import Slot from '../models/Slot.js';
 import Payment, { PAYMENT_STATUS } from '../models/Payment.js';
+import ParkingLocation from '../models/ParkingLocation.js';
 import { retrieveKnowledge } from './assistant.knowledge.js';
 
 /**
@@ -286,7 +287,7 @@ export async function buildContext({ user, from, to }) {
   const isAdmin = user.role === 'admin';
   const includesNow = start <= now && end > now;
 
-  const [slots, busy, mine] = await Promise.all([
+  const [slots, busy, mine, savedPlace] = await Promise.all([
     Slot.find({ status: { $ne: 'maintenance' } }).select('slotId zone floor status hourlyRate').lean(),
     Booking.find({ status: { $nin: NON_BLOCKING }, startTime: { $lt: end }, endTime: { $gt: start } })
       .select('slotId user startTime endTime')
@@ -296,6 +297,7 @@ export async function buildContext({ user, from, to }) {
       .limit(5)
       .select('slotId status amount startTime endTime challanNumber vehiclePlate')
       .lean(),
+    ParkingLocation.findOne({ key: 'parqco' }).lean().catch(() => null),
   ]);
 
   const [payments, mySlots] = await Promise.all([
@@ -334,6 +336,25 @@ export async function buildContext({ user, from, to }) {
     recommendations: pickRecommendations(byZoneAndFloor, windowHours), // null when everything is full
     soonestToFree: soonest,
     myBookings,
+    // The current parking place, exactly as the admin last saved it.
+    // When the admin changes the location, this changes on the next question.
+    parkingPlace: savedPlace
+      ? {
+          name: savedPlace.name,
+          address: savedPlace.address,
+          phone: savedPlace.phone || null,
+          openingHours: savedPlace.openingHours || null,
+          mapPage: '/location',
+          lastUpdated: savedPlace.updatedAt ?? null,
+        }
+      : {
+          name: 'PARQCO Parking',
+          address: 'Baghdad-ul-Jadeed Campus, Hasilpur Road, Bahawalpur, Punjab, Pakistan',
+          phone: null,
+          openingHours: null,
+          mapPage: '/location',
+          lastUpdated: null,
+        },
     hints: buildHints({ myBookings, emptyCount, soonest }),
   };
 
@@ -420,6 +441,7 @@ function detectIntent(question) {
     cheap,
     price: !bill && !cheap && !recommend && !guide && /price|rate|cost|charge|fee|how much|kitna/.test(q),
     free: !recommend && !cheap && /free|empty|available|vacant|khali|any slot|how many|which slots/.test(q),
+    place: /where is (the )?(parking|parqco|location)|parking (location|address|place)|address|directions?|location of/.test(q) && !whereMine,
     leave:
       !guide &&
       /\b(leave|leaving|checkout|check out|vacate)\b|time left|how long.*(left|remain)|when.*(end|expire|finish|over)|first.*leav|frees? up|next.*free|soon.*free/.test(q),
@@ -427,7 +449,7 @@ function detectIntent(question) {
 }
 
 const hasTopic = (i) =>
-  i.name || i.identity || i.smalltalk || i.help || i.guide || i.vehicle || i.payment || i.bill || i.recommend || i.cheap || i.price || i.free || i.leave;
+  i.name || i.identity || i.smalltalk || i.help || i.guide || i.vehicle || i.payment || i.bill || i.recommend || i.cheap || i.price || i.free || i.leave || i.place;
 
 const currentBooking = (c) =>
   c.myBookings.find((b) => b.when === 'active now') ?? c.myBookings.find((b) => b.when === 'upcoming');
@@ -454,6 +476,19 @@ function helpAnswer(c) {
     '- When you need to leave, and which slot frees up next',
     '- How to book, pay and cancel',
   ].join('\n');
+}
+
+function placeAnswer(c) {
+  const place = c.parkingPlace;
+  if (!place) return null;
+  const lines = [
+    `The parking is at **${place.name}**, ${place.address}.`,
+    '- Open the **Location** page to see the pin on the map and get directions.',
+  ];
+  if (place.openingHours) lines.push(`- Opening hours: **${place.openingHours}**`);
+  if (place.phone) lines.push(`- Phone: **${place.phone}**`);
+  lines.push(`- Right now **${c.emptySlots} of ${c.totalUsableSlots}** slots are free.`);
+  return lines.join('\n');
 }
 
 function knowledgeAnswer(c) {
@@ -587,6 +622,7 @@ function fallbackAnswer(c, question = '', history = []) {
     if (intent.leave) blocks.push(leaveAnswer(c, question));
     if (intent.price) blocks.push(pricingAnswer(c));
     if (intent.free) blocks.push(availabilityAnswer(c));
+    if (intent.place) blocks.push(placeAnswer(c));
   }
 
   if (intent.help && blocks.length === 0) blocks.push(helpAnswer(c));
@@ -668,6 +704,8 @@ ONLY PARKING TOPICS, WITH MULTIPLE POINTS
 - Talk only about PARQCO parking: slots (free, occupied, best, cheapest), price per hour and total cost, where the user's vehicle is parked or booked, booking and challan, payment, parking location, and busy or free times.
 - If the question is about anything else, reply in one short line that you only help with PARQCO parking, then list the parking things you can tell: free slots, best slot, cheapest slot, price, vehicle parking, booking, payment, and location.
 - Answer the user's actual question first, clearly and directly.
+- Always give MORE than the question: after the direct answer, add the related parking points the client will need next, so they do not have to ask again and again.
+- Current location: parkingPlace in the context is the parking's current name and address, exactly as the admin last saved it. When the user asks where the parking is, or about location, address, or directions, tell them parkingPlace.name and parkingPlace.address, plus phone and opening hours when present, and say they can open the Location page to see the pin on the map and get directions. If the admin changes the location, parkingPlace already holds the new place: always tell the current one, never an old location from earlier messages.
 - Then give the other parking points together, not just one line: for example free slots by zone and floor, best slot, cheapest slot, price per hour, and the user's vehicle or booking when it exists.
 - A normal answer is about 100 to 180 words. Short greetings stay short. Never give a one line answer to a real parking question.
 - Use short bullets for the points, one point per line, so the client can read line by line. Use bold only for key facts (location, slot, plate, challan, counts, times). Never use headings or tables.
