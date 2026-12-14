@@ -149,15 +149,33 @@ export async function searchPlaces(query, near) {
   const bias = near
     ? `&viewbox=${near.lng - 0.6},${near.lat + 0.6},${near.lng + 0.6},${near.lat - 0.6}`
     : '';
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5${bias}&q=${encodeURIComponent(query)}`;
-  const response = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error('Place search is unavailable right now.');
-  const rows = await response.json();
-  return rows.map((row) => ({
-    label: row.display_name,
-    lat: Number(row.lat),
-    lng: Number(row.lon),
-  }));
+  const ask = async (text) => {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=pk${bias}&q=${encodeURIComponent(text)}`;
+    const response = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error('Place search is unavailable right now.');
+    const rows = await response.json();
+    return rows.map((row) => ({
+      label: row.display_name,
+      lat: Number(row.lat),
+      lng: Number(row.lon),
+    }));
+  };
+
+  // Long postal addresses ("Basti Dhandla p/o Dajal Tehsil Jampur District
+  // Rajanpur") are often missing from the map. Try the full text first,
+  // then shorter forms, so the nearest town is still found.
+  const clean = query.replace(/\bp\/?o\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const words = clean.split(' ');
+  const tries = [clean];
+  if (!/pakistan/i.test(clean)) tries.push(`${clean}, Pakistan`);
+  for (let drop = 1; drop < words.length - 1; drop += 1) {
+    tries.push(words.slice(drop).join(' '));
+  }
+  for (const text of [...new Set(tries)]) {
+    const found = await ask(text);
+    if (found.length > 0) return found;
+  }
+  return [];
 }
 
 /**
