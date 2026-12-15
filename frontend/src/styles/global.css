@@ -729,8 +729,28 @@ button { font-family: inherit; }
 .exit-result__pay { display: flex; align-items: center; gap: 0.55rem; font-weight: 600; }
 .exit-scanner { display: grid; gap: 0.75rem; justify-items: start; margin-bottom: 1rem; }
 .exit-scanner__view { width: min(100%, 420px); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #171b21; }
-.exit-scanner__view video { display: block; width: 100%; }
+.exit-scanner__view video { display: block; width: 100%; height: auto; }
 .exit-scanner__status { margin: 0; color: var(--muted); }
+.exit-form .input { font-size: 16px; min-height: 52px; }
+.exit-result__pay { padding: 0.85rem 1rem; border: 1.5px solid var(--line-strong); border-radius: var(--radius); background: #fff; min-height: 52px; cursor: pointer; }
+.exit-result__pay input { width: 22px; height: 22px; flex: none; accent-color: var(--asphalt); }
+
+/* Exit gate on a phone: big tap targets, scanner fits the screen */
+@media (max-width: 640px) {
+  .admin__content { padding: 1rem 0.85rem 3rem; }
+  .exit-scanner { justify-items: stretch; }
+  .exit-scanner__view { width: 100%; max-width: 100%; margin-inline: auto; }
+  .exit-scanner .btn, .exit-form .btn, .exit-result .btn {
+    width: 100%; min-height: 54px; font-size: 1rem; padding-block: 0.85rem;
+  }
+  .exit-result { padding: 1.1rem; }
+  .exit-result h2 { font-size: 1.25rem; line-height: 1.3; }
+  .exit-result .summary__list { gap: 0.8rem; }
+  .exit-result .summary__list div { align-items: baseline; }
+  .exit-result .summary__list dt { flex: none; }
+  .exit-result .summary__list dd { overflow-wrap: anywhere; }
+  .exit-result .summary__total { font-size: 1.05rem; }
+}
 .receipt__qr { display: grid; justify-items: center; gap: 0.35rem; }
 .receipt__qr img { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 0.5rem; }
 .receipt__qr p { margin: 0; }

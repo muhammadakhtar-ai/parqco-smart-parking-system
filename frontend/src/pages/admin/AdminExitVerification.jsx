@@ -170,7 +170,10 @@ export default function AdminExitVerification() {
       scannerRef.current = scanner;
       await scanner.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.333 },
+        { fps: 10, aspectRatio: 1.333, qrbox: (viewfinderWidth) => {
+            const size = Math.max(180, Math.min(280, Math.floor(viewfinderWidth * 0.75)));
+            return { width: size, height: size };
+          } },
         async (decodedText) => {
           if (scanHandledRef.current) return;
           scanHandledRef.current = true;
@@ -257,7 +260,7 @@ export default function AdminExitVerification() {
           )}
         </div>
 
-        <form className="form" onSubmit={verify}>
+        <form className="form exit-form" onSubmit={verify}>
           <label className="field">
             Vehicle number, challan number or scanned QR text
             <input
@@ -266,6 +269,11 @@ export default function AdminExitVerification() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="e.g. LEA-1234 or CH-20261215-0001"
               autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="text"
+              enterKeyHint="search"
             />
           </label>
           <div>
