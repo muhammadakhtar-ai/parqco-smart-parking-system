@@ -520,7 +520,7 @@ button { font-family: inherit; }
 
 .admin { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
 
-.admin__sidebar { background: var(--asphalt); color: #c9ced6; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 2rem; position: sticky; top: 0; height: 100vh; }
+.admin__sidebar { background: var(--asphalt); color: #c9ced6; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 2rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 
 .admin__nav, .admin__footer { display: grid; gap: 0.2rem; }
 
@@ -535,7 +535,7 @@ button { font-family: inherit; }
 
 .admin__footer { margin-top: auto; border-top: 1px solid var(--asphalt-3); padding-top: 0.9rem; }
 
-.admin__footer a.admin__back { color: var(--paint); }
+.admin__footer a.admin__back { color: var(--asphalt); background: var(--paint); justify-content: center; font-weight: 800; }
 
 .admin__footer a.admin__back:hover { color: #fff; }
 
