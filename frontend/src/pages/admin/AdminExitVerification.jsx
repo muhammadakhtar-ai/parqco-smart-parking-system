@@ -44,10 +44,53 @@ export default function AdminExitVerification() {
   const [scanning, setScanning] = useState(false);
   const [scannerStarting, setScannerStarting] = useState(false);
   const [cameraError, setCameraError] = useState('');
+  const [autoExited, setAutoExited] = useState(false);
+  const [autoConfirming, setAutoConfirming] = useState(false);
   const scannerRef = useRef(null);
   const scanHandledRef = useRef(false);
+  const autoConfirmRef = useRef(false);
 
-  const runVerify = useCallback(async (value) => {
+  const confirmExitWith = useCallback(async (value, { paymentCollected: collected = false, auto = false } = {}) => {
+    const text = String(value || '').trim();
+    if (!text) return false;
+    if (auto) {
+      if (autoConfirmRef.current) return false;
+      autoConfirmRef.current = true;
+      setAutoConfirming(true);
+    }
+    setConfirming(true);
+    setError('');
+    try {
+      const { data } = await api.post('/bookings/exit/confirm', {
+        query: text,
+        paymentCollected: collected,
+      });
+      setResult(data);
+      setAutoExited(auto);
+      const done = auto
+        ? 'Exit completed automatically. Vehicle verified — exit allowed.'
+        : data.message;
+      setSuccess(data.slotNote ? `${done} ${data.slotNote}` : done);
+      setPaymentCollected(false);
+      return true;
+    } catch (err) {
+      if (err?.response?.data?.booking) setResult(err.response.data);
+      setError(
+        auto
+          ? `Automatic exit could not be completed. ${errorMessage(err)} Please press Confirm exit below.`
+          : errorMessage(err)
+      );
+      return false;
+    } finally {
+      setConfirming(false);
+      if (auto) {
+        setAutoConfirming(false);
+        autoConfirmRef.current = false;
+      }
+    }
+  }, []);
+
+  const runVerify = useCallback(async (value, { fromScan = false } = {}) => {
     const text = String(value || '').trim();
     if (!text) return;
     setChecking(true);
@@ -56,9 +99,19 @@ export default function AdminExitVerification() {
     setNotFound('');
     setResult(null);
     setPaymentCollected(false);
+    setAutoExited(false);
     try {
       const { data } = await api.post('/bookings/exit/verify', { query: text });
       setResult(data);
+      // One-step gate exit: a camera scan that verifies with no money due
+      // completes the exit by itself. Money due, not verified, or typed
+      // entry all stay two-step with the Confirm exit button.
+      const noMoneyDue = Number(data?.booking?.totalDue || 0) === 0;
+      if (fromScan && data?.verified && noMoneyDue && !data?.booking?.exitVerified) {
+        setChecking(false);
+        await confirmExitWith(text, { auto: true });
+        return;
+      }
     } catch (err) {
       // No booking / fake QR is a gate answer, not a system error.
       if (err?.response?.status === 404) setNotFound(errorMessage(err));
@@ -66,7 +119,7 @@ export default function AdminExitVerification() {
     } finally {
       setChecking(false);
     }
-  }, []);
+  }, [confirmExitWith]);
 
   const verify = (event) => {
     event.preventDefault();
@@ -94,6 +147,12 @@ export default function AdminExitVerification() {
   const startScanner = async () => {
     setCameraError('');
     setSuccess('');
+    setError('');
+    setNotFound('');
+    setResult(null);
+    setQuery('');
+    setPaymentCollected(false);
+    setAutoExited(false);
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setCameraError(cameraErrorMessage(new Error('insecure context')));
       return;
@@ -117,7 +176,7 @@ export default function AdminExitVerification() {
           scanHandledRef.current = true;
           setQuery(decodedText);
           await stopScanner();
-          runVerify(decodedText);
+          runVerify(decodedText, { fromScan: true });
         },
         () => {
           // No QR in this frame yet. Keep scanning, this is normal.
@@ -141,24 +200,7 @@ export default function AdminExitVerification() {
     });
   }, []);
 
-  const confirmExit = async () => {
-    setConfirming(true);
-    setError('');
-    try {
-      const { data } = await api.post('/bookings/exit/confirm', {
-        query: query.trim(),
-        paymentCollected,
-      });
-      setResult(data);
-      setSuccess(data.slotNote ? `${data.message} ${data.slotNote}` : data.message);
-      setPaymentCollected(false);
-    } catch (err) {
-      if (err?.response?.data?.booking) setResult(err.response.data);
-      setError(errorMessage(err));
-    } finally {
-      setConfirming(false);
-    }
-  };
+  const confirmExit = () => confirmExitWith(query, { paymentCollected });
 
   const booking = result?.booking;
   const verified = Boolean(result?.verified);
@@ -204,6 +246,15 @@ export default function AdminExitVerification() {
             </>
           )}
           {cameraError && <Alert>{cameraError}</Alert>}
+          <p className="exit-scanner__status">
+            Camera scan allows exit automatically when the vehicle is verified and no money is due.
+            If money is due, collect it first, then press Confirm exit.
+          </p>
+          {autoConfirming && (
+            <p className="exit-scanner__status" aria-live="polite">
+              Verified — allowing exit automatically…
+            </p>
+          )}
         </div>
 
         <form className="form" onSubmit={verify}>
@@ -242,6 +293,9 @@ export default function AdminExitVerification() {
             {verified ? 'Verified — exit allowed' : 'Not verified — exit not allowed'}
           </h2>
           {result.reason && <p>{result.reason}</p>}
+          {autoExited && booking.exitVerified && (
+            <p>Exit completed automatically. The vehicle can leave now. Scan the next vehicle when ready.</p>
+          )}
 
           <dl className="summary__list">
             <div><dt>Driver</dt><dd>{booking.driverName}</dd></div>
