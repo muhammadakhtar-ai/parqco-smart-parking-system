@@ -11,6 +11,8 @@ import { broadcast } from '../sockets/io.js';
 import { normalizeVehicleNumber } from '../utils/vehicle.js';
 import { parseExitQrPayload, isValidExitQr } from '../utils/exitQr.js';
 import { attachExitSlipImages, buildExitSlipData, buildExitSlipPdf } from '../utils/exitSlip.js';
+import { amountInWords, attachExitQr } from '../utils/slip.js';
+import { buildExitQrPayload } from '../utils/exitQr.js';
 
 export const exitVerifySchema = z.object({
   query: z.string().trim().min(1, 'Enter the vehicle number or challan number'),
@@ -65,27 +67,55 @@ async function findBooking(rawQuery) {
  * so the admin can verify first and confirm only when the driver is at the gate.
  */
 async function assessExit(booking, now = new Date()) {
-  const [slot, payment] = await Promise.all([
+  const [slot, payment, location, verifiedBy] = await Promise.all([
     Slot.findOne({ slotId: booking.slotId }),
     Payment.findOne({ booking: booking._id }).sort({ updatedAt: -1 }),
+    ParkingLocation.findOne({ key: 'parqco' }).lean().catch(() => null),
+    booking.exitVerifiedBy ? User.findById(booking.exitVerifiedBy).select('name') : null,
   ]);
 
   const paymentStatus = payment?.status ?? PAYMENT_STATUS.PENDING;
   const bookingPaid =
     paymentStatus === PAYMENT_STATUS.PAID || paymentStatus === PAYMENT_STATUS.CONFIRMED;
-
-  const parkedMinutes = Math.max(0, Math.round((now - booking.startTime) / 60000));
-  const overstayMinutes = Math.max(0, Math.ceil((now - booking.endTime) / 60000));
+  const alreadyExited = Boolean(booking.exitVerified || booking.exitTime);
   const hourlyRate = slot?.hourlyRate ?? 100;
+
+  // Once a vehicle has exited, its times and charges are frozen at the saved
+  // exit moment. Checking the same vehicle again later must never grow the
+  // parked time, overstay or extra charge.
+  const exitMoment = alreadyExited && booking.exitTime ? new Date(booking.exitTime) : now;
+  const parkedMinutes = Math.max(0, Math.round((exitMoment - booking.startTime) / 60000));
+  const overstayMinutes =
+    alreadyExited && booking.overstayMinutes != null
+      ? Math.max(0, Math.round(Number(booking.overstayMinutes) || 0))
+      : Math.max(0, Math.ceil((exitMoment - booking.endTime) / 60000));
   const extraCharge =
-    overstayMinutes > 0 ? Math.ceil(overstayMinutes / 60) * hourlyRate : 0;
-  const bookingDue = bookingPaid ? 0 : booking.amount;
-  const totalDue = bookingDue + extraCharge;
+    alreadyExited && booking.extraCharge != null
+      ? Math.max(0, Number(booking.extraCharge) || 0)
+      : overstayMinutes > 0
+        ? Math.ceil(overstayMinutes / 60) * hourlyRate
+        : 0;
+
+  const bookingAmount = Number(booking.amount) || 0;
+  const totalAmount = bookingAmount + extraCharge;
+  let totalPaid = 0;
+  if (booking.exitPaymentCollected) {
+    totalPaid = totalAmount;
+  } else if (bookingPaid) {
+    const recorded = Number(payment?.amount) || 0;
+    totalPaid = Math.min(recorded > 0 ? recorded : bookingAmount, totalAmount);
+  }
+  const bookingDue = bookingPaid ? 0 : bookingAmount;
+  // Before exit this is the money to collect at the gate. After exit it is
+  // the honest frozen balance (usually zero, because exit needed payment).
+  const totalDue = alreadyExited ? Math.max(0, totalAmount - totalPaid) : bookingDue + extraCharge;
+  const totalLabel = totalDue === 0 ? 'Total Paid' : alreadyExited ? 'Balance due' : 'Total due at gate';
+  const totalShown = totalDue === 0 ? totalPaid : alreadyExited ? totalDue : totalDue;
 
   let reason = null;
   if (booking.status === 'cancelled') {
     reason = 'This booking was cancelled. The vehicle is not verified for exit.';
-  } else if (booking.exitVerified || booking.exitTime) {
+  } else if (alreadyExited) {
     reason = 'This vehicle has already been verified and has exited.';
   } else if (booking.startTime > now) {
     reason = 'This booking has not started yet. The vehicle is not parked under this booking.';
@@ -98,23 +128,38 @@ async function assessExit(booking, now = new Date()) {
           : 'Booking payment is pending.';
   }
 
+  const state = alreadyExited
+    ? 'already-exited'
+    : !reason
+      ? 'verified'
+      : totalDue > 0 && booking.status !== 'cancelled' && booking.startTime <= now
+        ? 'payment-due'
+        : 'not-verified';
+
+  // Barcode + QR images for the challan-style result card. The QR is the
+  // same signed exit QR as the slip; no personal data is inside it.
+  const images = await attachExitQr({
+    challanNumber: booking.challanNumber || null,
+    qrPayload: booking.challanNumber ? buildExitQrPayload(booking) : null,
+  }).catch(() => ({}));
+
   return {
     verified: !reason,
     exitAllowed: !reason,
+    state,
     // A payment-pending vehicle may still leave once the admin confirms the
     // money was collected at the gate; other reasons can never be overridden.
     canConfirmWithPayment:
       totalDue > 0 &&
       booking.status !== 'cancelled' &&
-      !booking.exitVerified &&
-      !booking.exitTime &&
+      !alreadyExited &&
       booking.startTime <= now,
     reason,
     checkedAt: now,
     booking: {
       id: booking._id,
       challanNumber: booking.challanNumber || null,
-      driverName: booking.user?.name || 'Deleted user',
+      driverName: booking.driverName || booking.user?.name || 'Deleted user',
       driverEmail: booking.user?.email || null,
       vehiclePlate: booking.vehiclePlate || null,
       slotId: booking.slotId,
@@ -127,14 +172,28 @@ async function assessExit(booking, now = new Date()) {
       bookedEndTime: booking.endTime,
       exitTime: booking.exitTime || null,
       exitVerified: Boolean(booking.exitVerified),
+      alreadyExited,
+      exitPaymentCollected: Boolean(booking.exitPaymentCollected),
+      verifiedByName: verifiedBy?.name || null,
+      locationName: location?.name || '',
+      locationAddress: location?.address || '',
       parkedMinutes,
       overstayMinutes,
       hourlyRate,
-      bookingAmount: booking.amount,
+      bookingAmount,
       bookingDue,
       extraCharge,
+      totalAmount,
+      totalPaid,
       totalDue,
+      balanceDue: totalDue,
+      totalLabel,
+      totalShown,
+      amountInWords: amountInWords(totalShown),
       paymentStatus,
+      paymentMethod: payment?.method || null,
+      qrImageDataUrl: images.qrImageDataUrl || null,
+      barcodeImageDataUrl: images.barcodeImageDataUrl || null,
     },
   };
 }
@@ -258,6 +317,7 @@ export const confirmExit = asyncHandler(async (req, res) => {
     // the confirm response itself is the successful verification.
     verified: true,
     exitAllowed: true,
+    state: 'verified',
     reason: null,
   });
 });
