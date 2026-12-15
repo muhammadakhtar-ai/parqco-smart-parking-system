@@ -3,16 +3,23 @@ import { CheckCircle2 } from 'lucide-react';
 import SlipButton from './SlipButton.jsx';
 import { formatDateTime, formatMoney } from '../utils/format.js';
 
-/** Shown right after a booking succeeds: the challan with driver name and vehicle registration number. */
+/**
+ * Shown right after a booking succeeds: the challan in original challan
+ * style (Driver Copy on screen; the PDF carries Driver, Gate, Admin and
+ * Office copies). Barcode encodes the challan number, QR is for exit
+ * verification. On mobile it stays one clean column.
+ */
 export default function BookingConfirmation({ slip, bookingId, onBookAnother }) {
+  const total = typeof slip.totalAmount === 'number' ? slip.totalAmount : slip.amount;
   const rows = [
-    ['Driver name', slip.driverName],
-    ['Vehicle reg. no.', slip.vehicleNumber || slip.vehiclePlate || slip.vehicle],
-    ['Slot', `${slip.slotId} · Floor ${slip.floor} · ${slip.zone}`],
-    ['Arrive', slip.start || (slip.startTime && formatDateTime(slip.startTime))],
-    ['Leave', slip.end || (slip.endTime && formatDateTime(slip.endTime))],
+    ['Driver', slip.driverName],
+    ['Vehicle', slip.vehicleNumber || slip.vehiclePlate || slip.vehicle],
+    ['Slot', `${slip.slotId}${slip.floor ? ` (${slip.floor})` : ''}`],
+    ['Zone', slip.zone],
+    ['Entry', slip.start || (slip.startTime && formatDateTime(slip.startTime))],
+    ['Booked end', slip.end || (slip.endTime && formatDateTime(slip.endTime))],
     ['Duration', slip.duration],
-    ['Amount', typeof slip.amount === 'number' ? formatMoney(slip.amount) : slip.amount],
+    ['Payment', slip.paymentStatus],
   ];
 
   return (
@@ -22,23 +29,75 @@ export default function BookingConfirmation({ slip, bookingId, onBookAnother }) 
         <h1>Booking confirmed</h1>
         <p className="muted">Show this challan at the parking entrance. A copy was also sent to {slip.email}.</p>
 
-        <div className="receipt__challan">
-          <span>Challan number</span>
-          <strong>{slip.challanNumber}</strong>
-        </div>
-
-        {slip.qrImageDataUrl && (
-          <div className="receipt__qr">
-            <img src={slip.qrImageDataUrl} alt="Exit verification QR code" width="180" height="180" />
-            <p className="muted small">Show this QR code at the exit gate for vehicle verification.</p>
+        <div className="challan">
+          <div className="challan__copyrow">
+            <strong>Driver Copy</strong>
+            {slip.statusBadge && <span className="challan__badge">{slip.statusBadge}</span>}
           </div>
-        )}
 
-        <dl className="summary__list receipt__list">
-          {rows.map(([label, value]) => (
-            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-          ))}
-        </dl>
+          <div className="challan__header">
+            <span className="challan__logo" aria-hidden="true">P</span>
+            <span className="challan__brand">
+              <strong>PARQCO</strong>
+              <small>Smart Parking System</small>
+            </span>
+          </div>
+          {(slip.locationName || slip.locationAddress) && (
+            <p className="challan__location">
+              {[slip.locationName, slip.locationAddress].filter(Boolean).join(', ')}
+            </p>
+          )}
+
+          {slip.qrImageDataUrl && (
+            <div className="challan__qr">
+              <img src={slip.qrImageDataUrl} alt="Exit verification QR code" width="110" height="110" />
+              <div>
+                <strong className="challan__scan">SCAN AT EXIT GATE</strong>
+                <p className="muted small">Show this QR code at the exit gate. Admin scans it to verify your vehicle.</p>
+              </div>
+            </div>
+          )}
+
+          {slip.barcodeImageDataUrl && (
+            <div className="challan__barcode">
+              <img src={slip.barcodeImageDataUrl} alt={`Barcode of challan ${slip.challanNumber}`} />
+            </div>
+          )}
+          <div className="challan__number">
+            <span>Challan No.</span>
+            <strong>{slip.challanNumber}</strong>
+            {slip.endTime && <span className="challan__valid">Slip Valid Till: {formatDateTime(slip.endTime)}</span>}
+          </div>
+
+          <dl className="challan__details">
+            {rows.map(([label, value]) => (
+              <div key={label}><dt>{label}:</dt><dd>{value ?? '-'}</dd></div>
+            ))}
+          </dl>
+
+          <table className="challan__table">
+            <thead>
+              <tr><th>Particular</th><th>Amount (Rs)</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Parking charges{slip.hourlyRate ? ` (${slip.duration} x Rs ${slip.hourlyRate})` : ''}</td>
+                <td>{typeof slip.amount === 'number' ? slip.amount.toFixed(2) : slip.amount}</td>
+              </tr>
+              {slip.extraCharge > 0 && (
+                <tr><td>Extra charge (overstay)</td><td>{slip.extraCharge.toFixed(2)}</td></tr>
+              )}
+            </tbody>
+          </table>
+          <div className="challan__total">
+            <span>{slip.amountLabel === 'AMOUNT PAID' ? 'Total Amount Paid' : 'Total Amount to Pay'}</span>
+            <strong>{typeof total === 'number' ? total.toFixed(2) : total}</strong>
+          </div>
+          {slip.amountInWords && (
+            <p className="challan__words">Amount (In Words): <strong>{slip.amountInWords}</strong></p>
+          )}
+          <p className="challan__foot">PARQCO Smart Parking System • Valid for booked slot only. Amount: {typeof total === 'number' ? formatMoney(total) : total}</p>
+        </div>
 
         <div className="receipt__actions">
           <SlipButton bookingId={bookingId} challanNumber={slip.challanNumber} className="btn btn-primary" label="Download slip (PDF)" />
