@@ -727,6 +727,10 @@ button { font-family: inherit; }
 .exit-result--bad { border-color: #f0c2c2; background: #fdf3f3; }
 .exit-result--bad h2 { color: #8f2424; }
 .exit-result__pay { display: flex; align-items: center; gap: 0.55rem; font-weight: 600; }
+.exit-scanner { display: grid; gap: 0.75rem; justify-items: start; margin-bottom: 1rem; }
+.exit-scanner__view { width: min(100%, 420px); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #171b21; }
+.exit-scanner__view video { display: block; width: 100%; }
+.exit-scanner__status { margin: 0; color: var(--muted); }
 .receipt__qr { display: grid; justify-items: center; gap: 0.35rem; }
 .receipt__qr img { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 0.5rem; }
 .receipt__qr p { margin: 0; }

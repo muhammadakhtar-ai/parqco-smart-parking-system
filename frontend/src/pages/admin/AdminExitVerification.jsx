@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { CheckCircle2, ScanLine, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Camera, CheckCircle2, ScanLine, XCircle } from 'lucide-react';
 import api from '../../api/client.js';
 import PageHeader from '../../components/PageHeader.jsx';
 import { Alert } from '../../components/Feedback.jsx';
@@ -13,6 +13,25 @@ const formatDuration = (minutes) => {
   return rest ? `${hours} h ${rest} min` : `${hours} h`;
 };
 
+const SCANNER_ID = 'exit-qr-scanner';
+
+const cameraErrorMessage = (err) => {
+  const text = `${err?.name || ''} ${err?.message || err || ''}`.toLowerCase();
+  if (!window.isSecureContext) {
+    return 'Camera needs a secure page. Open PARQCO on the live HTTPS website, or on localhost on this computer. You can still type the vehicle or challan number below.';
+  }
+  if (text.includes('notallowed') || text.includes('permission')) {
+    return 'Camera permission was not allowed. Allow camera access in the browser, then press Start camera scan again. You can still type the vehicle or challan number below.';
+  }
+  if (text.includes('notfound') || text.includes('no camera') || text.includes('requested device not found')) {
+    return 'No camera was found on this device. You can still type the vehicle or challan number below.';
+  }
+  if (text.includes('notreadable') || text.includes('in use') || text.includes('could not start')) {
+    return 'Camera is busy or could not start. Close other apps using the camera, then try again. You can still type the vehicle or challan number below.';
+  }
+  return 'Camera could not start. You can still type the vehicle or challan number below.';
+};
+
 export default function AdminExitVerification() {
   const [query, setQuery] = useState('');
   const [result, setResult] = useState(null);
@@ -22,10 +41,15 @@ export default function AdminExitVerification() {
   const [paymentCollected, setPaymentCollected] = useState(false);
   const [checking, setChecking] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scannerStarting, setScannerStarting] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const scannerRef = useRef(null);
+  const scanHandledRef = useRef(false);
 
-  const verify = async (event) => {
-    event.preventDefault();
-    if (!query.trim()) return;
+  const runVerify = useCallback(async (value) => {
+    const text = String(value || '').trim();
+    if (!text) return;
     setChecking(true);
     setError('');
     setSuccess('');
@@ -33,7 +57,7 @@ export default function AdminExitVerification() {
     setResult(null);
     setPaymentCollected(false);
     try {
-      const { data } = await api.post('/bookings/exit/verify', { query: query.trim() });
+      const { data } = await api.post('/bookings/exit/verify', { query: text });
       setResult(data);
     } catch (err) {
       // No booking / fake QR is a gate answer, not a system error.
@@ -42,7 +66,80 @@ export default function AdminExitVerification() {
     } finally {
       setChecking(false);
     }
+  }, []);
+
+  const verify = (event) => {
+    event.preventDefault();
+    runVerify(query);
   };
+
+  const stopScanner = useCallback(async () => {
+    const scanner = scannerRef.current;
+    scannerRef.current = null;
+    setScanning(false);
+    setScannerStarting(false);
+    if (!scanner) return;
+    try {
+      if (scanner.isScanning) await scanner.stop();
+    } catch {
+      // Camera may already be stopped; clearing below still releases the view.
+    }
+    try {
+      scanner.clear();
+    } catch {
+      // Nothing to clear if the scanner never started.
+    }
+  }, []);
+
+  const startScanner = async () => {
+    setCameraError('');
+    setSuccess('');
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setCameraError(cameraErrorMessage(new Error('insecure context')));
+      return;
+    }
+    scanHandledRef.current = false;
+    setScannerStarting(true);
+    setScanning(true);
+    // Wait one tick so the scanner box is on screen before the library uses it.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    let scanner;
+    try {
+      // Load the scanner library only when admin presses the camera button.
+      const { Html5Qrcode } = await import('html5-qrcode');
+      scanner = new Html5Qrcode(SCANNER_ID, { verbose: false });
+      scannerRef.current = scanner;
+      await scanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.333 },
+        async (decodedText) => {
+          if (scanHandledRef.current) return;
+          scanHandledRef.current = true;
+          setQuery(decodedText);
+          await stopScanner();
+          runVerify(decodedText);
+        },
+        () => {
+          // No QR in this frame yet. Keep scanning, this is normal.
+        }
+      );
+      setScannerStarting(false);
+    } catch (err) {
+      scannerRef.current = null;
+      setScanning(false);
+      setScannerStarting(false);
+      setCameraError(cameraErrorMessage(err));
+    }
+  };
+
+  // Never leave the camera running when admin leaves this page.
+  useEffect(() => () => {
+    const scanner = scannerRef.current;
+    scannerRef.current = null;
+    if (scanner?.isScanning) scanner.stop().catch(() => {}).finally(() => {
+      try { scanner.clear(); } catch { /* already cleared */ }
+    });
+  }, []);
 
   const confirmExit = async () => {
     setConfirming(true);
@@ -85,6 +182,30 @@ export default function AdminExitVerification() {
           </h2>
           <ScanLine size={26} />
         </div>
+
+        <div className="exit-scanner">
+          {!scanning ? (
+            <button type="button" className="btn btn-outline" onClick={startScanner}>
+              <Camera size={18} /> Start camera scan
+            </button>
+          ) : (
+            <>
+              <div id={SCANNER_ID} className="exit-scanner__view" />
+              <p className="exit-scanner__status" aria-live="polite">
+                {scannerStarting
+                  ? 'Starting camera… allow camera access if the browser asks.'
+                  : 'Point camera at the slip QR code.'}
+              </p>
+              <div>
+                <button type="button" className="btn btn-ghost" onClick={stopScanner}>
+                  Stop camera
+                </button>
+              </div>
+            </>
+          )}
+          {cameraError && <Alert>{cameraError}</Alert>}
+        </div>
+
         <form className="form" onSubmit={verify}>
           <label className="field">
             Vehicle number, challan number or scanned QR text
