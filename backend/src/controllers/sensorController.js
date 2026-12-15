@@ -62,6 +62,11 @@ export const sensorOverview = asyncHandler(async (_req, res) => {
     return {
       sensorId: slot.sensorId,
       slotId: slot.slotId,
+      zone: slot.zone,
+      floor: slot.floor,
+      slotStatus: slot.status,
+      controlMode: slot.controlMode,
+      sensorType: slot.sensorType,
       battery: reading?.battery ?? null,
       lastSeen: reading?.lastSeen ?? null,
       state: reading ? (reading.occupied ? 'Occupied' : 'Empty') : 'No data',
