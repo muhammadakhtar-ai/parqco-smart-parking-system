@@ -47,6 +47,9 @@ export default function AdminBookings() {
     { header: 'Actions', render: (b) => (
       <>
         <SlipButton bookingId={b._id} challanNumber={b.challanNumber} />
+        {b.exitVerified && (
+          <SlipButton bookingId={b._id} challanNumber={b.challanNumber} label="Exit slip" exit />
+        )}
         {b.status === 'confirmed' && <button className="btn btn-ghost btn-sm" onClick={() => cancel(b)}>Cancel</button>}
       </>
     ) },

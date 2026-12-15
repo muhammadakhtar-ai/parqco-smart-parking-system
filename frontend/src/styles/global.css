@@ -855,3 +855,19 @@ button { font-family: inherit; }
 @media (max-width: 380px) {
   .iot-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Exit slip (challan style Driver Copy preview + download) */
+.exit-slip-card { margin-top: 1.25rem; display: grid; gap: 1rem; }
+.exit-slip-card h2 { margin: 0; }
+.exit-slip { max-width: 560px; width: 100%; margin: 0 auto; }
+.challan__exitbadge { margin-left: auto; flex: none; background: var(--paint); color: var(--asphalt); font-weight: 800; font-size: 0.78rem; letter-spacing: 0.06em; padding: 0.45rem 0.9rem; border-radius: 999px; }
+.exit-slip__qr { display: grid; justify-items: center; gap: 0.35rem; }
+.exit-slip__qr img { border: 1px solid var(--line); background: #fff; padding: 0.35rem; }
+.exit-slip__balance { margin: 0; color: #155c3f; font-weight: 700; text-align: center; }
+.exit-slip__actions { display: flex; justify-content: center; }
+@media (max-width: 640px) {
+  .exit-slip-card { padding: 1.1rem; }
+  .exit-slip__actions .btn { width: 100%; min-height: 54px; font-size: 1rem; justify-content: center; }
+  .challan__header { flex-wrap: wrap; }
+  .challan__exitbadge { margin-left: 0; }
+}

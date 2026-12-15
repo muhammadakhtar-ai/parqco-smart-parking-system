@@ -108,7 +108,7 @@ export function amountInWords(value) {
 }
 
 // ---------- Barcode (real Code 128 of the challan number) ----------
-async function barcodeBuffer(challanNumber) {
+export async function barcodeBuffer(challanNumber) {
   if (!challanNumber) return null;
   try {
     return await bwipjs.toBuffer({

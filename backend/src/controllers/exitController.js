@@ -1,13 +1,16 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import Booking from '../models/Booking.js';
+import ParkingLocation from '../models/ParkingLocation.js';
 import Payment, { PAYMENT_STATUS } from '../models/Payment.js';
 import Slot from '../models/Slot.js';
+import User from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { broadcast } from '../sockets/io.js';
 import { normalizeVehicleNumber } from '../utils/vehicle.js';
 import { parseExitQrPayload, isValidExitQr } from '../utils/exitQr.js';
+import { attachExitSlipImages, buildExitSlipData, buildExitSlipPdf } from '../utils/exitSlip.js';
 
 export const exitVerifySchema = z.object({
   query: z.string().trim().min(1, 'Enter the vehicle number or challan number'),
@@ -257,4 +260,49 @@ export const confirmExit = asyncHandler(async (req, res) => {
     exitAllowed: true,
     reason: null,
   });
+});
+
+/**
+ * GET /api/bookings/:id/exit-slip - admin only.
+ * The challan-style exit slip (4 copies, A4 landscape PDF) for a booking
+ * whose exit was verified. Add ?format=json for the screen preview data.
+ * A vehicle that has not exited yet gets a clear error, never a slip.
+ */
+export const getExitSlip = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(400, 'Invalid booking id.');
+
+  const booking = await Booking.findById(req.params.id).populate('user', 'name email');
+  if (!booking) throw new ApiError(404, 'Booking not found.');
+  if (!booking.exitVerified && !booking.exitTime) {
+    throw new ApiError(409, 'This vehicle has not exited yet. Verify the exit first, then download the exit slip.');
+  }
+
+  const [slot, payment, location, verifiedBy] = await Promise.all([
+    Slot.findOne({ slotId: booking.slotId }),
+    Payment.findOne({ booking: booking._id }).sort({ updatedAt: -1 }),
+    ParkingLocation.findOne({ key: 'parqco' }).lean().catch(() => null),
+    booking.exitVerifiedBy ? User.findById(booking.exitVerifiedBy).select('name') : null,
+  ]);
+
+  const slip = buildExitSlipData({
+    booking,
+    user: booking.user,
+    slot,
+    location,
+    payment,
+    verifiedBy,
+  });
+
+  if (req.query.format === 'json') {
+    return res.json({ success: true, exitSlip: await attachExitSlipImages(slip) });
+  }
+
+  const pdf = await buildExitSlipPdf(slip);
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Length': pdf.length,
+    'Content-Disposition': `attachment; filename="Exit-Slip-${slip.challanNumber}.pdf"`,
+    'Cache-Control': 'private, no-store',
+  });
+  res.send(pdf);
 });

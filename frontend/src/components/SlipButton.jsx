@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Download } from 'lucide-react';
-import { downloadSlip } from '../utils/slip.js';
+import { downloadExitSlip, downloadSlip } from '../utils/slip.js';
 import { errorMessage } from '../utils/format.js';
 
 /** "Download slip" button for one booking. Reports its own errors next to the button. */
-export default function SlipButton({ bookingId, challanNumber, className = 'btn btn-ghost btn-sm', label = 'Slip' }) {
+export default function SlipButton({ bookingId, challanNumber, className = 'btn btn-ghost btn-sm', label = 'Slip', exit = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -12,7 +12,8 @@ export default function SlipButton({ bookingId, challanNumber, className = 'btn 
     setError('');
     setBusy(true);
     try {
-      await downloadSlip(bookingId, challanNumber);
+      if (exit) await downloadExitSlip(bookingId, challanNumber);
+      else await downloadSlip(bookingId, challanNumber);
     } catch (err) {
       setError(errorMessage(err));
     } finally {

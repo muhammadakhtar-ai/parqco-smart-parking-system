@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, ScanLine, XCircle } from 'lucide-react';
 import api from '../../api/client.js';
 import PageHeader from '../../components/PageHeader.jsx';
+import SlipButton from '../../components/SlipButton.jsx';
 import { Alert } from '../../components/Feedback.jsx';
 import { errorMessage, formatDateTime, formatMoney } from '../../utils/format.js';
 
@@ -46,6 +47,8 @@ export default function AdminExitVerification() {
   const [cameraError, setCameraError] = useState('');
   const [autoExited, setAutoExited] = useState(false);
   const [autoConfirming, setAutoConfirming] = useState(false);
+  const [exitSlip, setExitSlip] = useState(null);
+  const [exitSlipError, setExitSlipError] = useState('');
   const scannerRef = useRef(null);
   const scanHandledRef = useRef(false);
   const autoConfirmRef = useRef(false);
@@ -100,6 +103,8 @@ export default function AdminExitVerification() {
     setResult(null);
     setPaymentCollected(false);
     setAutoExited(false);
+    setExitSlip(null);
+    setExitSlipError('');
     try {
       const { data } = await api.post('/bookings/exit/verify', { query: text });
       setResult(data);
@@ -153,6 +158,8 @@ export default function AdminExitVerification() {
     setQuery('');
     setPaymentCollected(false);
     setAutoExited(false);
+    setExitSlip(null);
+    setExitSlipError('');
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setCameraError(cameraErrorMessage(new Error('insecure context')));
       return;
@@ -209,6 +216,24 @@ export default function AdminExitVerification() {
   const verified = Boolean(result?.verified);
   const canConfirm =
     booking && !booking.exitVerified && (verified || (result.canConfirmWithPayment && paymentCollected));
+
+  // Once the exit is verified, load the exit slip for preview + download.
+  const exitedBookingId = booking?.exitVerified ? booking.id : null;
+  useEffect(() => {
+    if (!exitedBookingId) return undefined;
+    let cancelled = false;
+    api
+      .get(`/bookings/${exitedBookingId}/exit-slip`, { params: { format: 'json' } })
+      .then(({ data }) => {
+        if (!cancelled) setExitSlip(data.exitSlip);
+      })
+      .catch((err) => {
+        if (!cancelled) setExitSlipError(errorMessage(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [exitedBookingId]);
 
   return (
     <>
@@ -353,6 +378,102 @@ export default function AdminExitVerification() {
                 {confirming ? 'Confirming…' : 'Confirm exit'}
               </button>
             </div>
+          )}
+        </section>
+      )}
+
+      {booking?.exitVerified && (
+        <section className="card exit-slip-card" aria-live="polite">
+          <h2>Exit slip</h2>
+          <Alert>{exitSlipError}</Alert>
+          {!exitSlip && !exitSlipError && <p className="muted">Preparing exit slip…</p>}
+          {exitSlip && (
+            <>
+              <div className="challan exit-slip">
+                <div className="challan__copyrow">
+                  <strong>Driver Copy</strong>
+                  <span className="challan__badge">Verified</span>
+                </div>
+                <div className="challan__header">
+                  <span className="challan__logo" aria-hidden="true">P</span>
+                  <span className="challan__brand">
+                    <strong>PARQCO</strong>
+                    <small>Smart Parking System</small>
+                  </span>
+                  <span className="challan__exitbadge">EXIT SLIP</span>
+                </div>
+                {(exitSlip.locationName || exitSlip.locationAddress) && (
+                  <p className="challan__location">
+                    {[exitSlip.locationName, exitSlip.locationAddress].filter(Boolean).join(', ')}
+                  </p>
+                )}
+                {exitSlip.qrImageDataUrl && (
+                  <div className="exit-slip__qr">
+                    <img src={exitSlip.qrImageDataUrl} alt="Exit verification QR code" width="110" height="110" />
+                    <strong className="challan__scan">EXIT VERIFIED</strong>
+                  </div>
+                )}
+                {exitSlip.barcodeImageDataUrl && (
+                  <div className="challan__barcode">
+                    <img src={exitSlip.barcodeImageDataUrl} alt={`Barcode of challan ${exitSlip.challanNumber}`} />
+                  </div>
+                )}
+                <div className="challan__number">
+                  <span>Challan No.</span>
+                  <strong>{exitSlip.challanNumber}</strong>
+                </div>
+                <dl className="challan__details">
+                  {[
+                    ['Driver', exitSlip.driverName],
+                    ['Vehicle', exitSlip.vehiclePlate],
+                    ['Slot', `${exitSlip.slotId}${exitSlip.floor ? ` (${exitSlip.floor})` : ''} · ${exitSlip.zone}`],
+                    ['Entry', formatDateTime(exitSlip.entryTime)],
+                    ['Booked end', formatDateTime(exitSlip.bookedEndTime)],
+                    ['Exit time', exitSlip.exitTime ? formatDateTime(exitSlip.exitTime) : '-'],
+                    ['Total parked', exitSlip.totalParked],
+                    ['Overstay', exitSlip.overstay],
+                    ['Payment', exitSlip.paymentStatus],
+                  ].map(([label, value]) => (
+                    <div key={label}><dt>{label}:</dt><dd>{value ?? '-'}</dd></div>
+                  ))}
+                </dl>
+                <table className="challan__table">
+                  <thead>
+                    <tr><th>Particular</th><th>Amount (Rs)</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Booking amount</td><td>{Number(exitSlip.bookingAmount || 0).toFixed(2)}</td></tr>
+                    <tr><td>Extra charge</td><td>{Number(exitSlip.extraCharge || 0).toFixed(2)}</td></tr>
+                  </tbody>
+                </table>
+                <div className="challan__total">
+                  <span>{exitSlip.totalLabel}</span>
+                  <strong>Rs {Number(exitSlip.totalShown || 0).toFixed(2)}</strong>
+                </div>
+                <p className="challan__words">
+                  Amount (In Words): <strong>{exitSlip.amountInWords}</strong>
+                </p>
+                <p className="exit-slip__balance">
+                  Vehicle exit verified. Balance due: {formatMoney(exitSlip.balanceDue)}
+                </p>
+                {exitSlip.verifiedByName && (
+                  <p className="muted small">Verified by: {exitSlip.verifiedByName}</p>
+                )}
+                <p className="challan__foot">Valid for booked slot only · PARQCO</p>
+              </div>
+              <div className="exit-slip__actions">
+                <SlipButton
+                  bookingId={booking.id}
+                  challanNumber={exitSlip.challanNumber}
+                  className="btn btn-primary"
+                  label="Download exit slip (PDF)"
+                  exit
+                />
+              </div>
+              <p className="muted small">
+                PDF has 4 copies: Driver, Gate, Admin and Office copy. Print on A4 landscape.
+              </p>
+            </>
           )}
         </section>
       )}
