@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { slipStatusOf } from './bookingStatus.js';
+import { buildExitQrPayload, exitQrImageBuffer, exitQrImageDataUrl } from './exitQr.js';
 
 const C = {
   asphalt: '#171B21',
@@ -82,11 +83,22 @@ export function buildSlipData({ booking, user, slot, location }) {
     bookedAt: booking.createdAt,
     locationName: location?.name || '',
     locationAddress: location?.address || '',
+    // Signed exit QR (challan + verify code only, no personal data)
+    qrPayload: buildExitQrPayload(booking),
   };
 }
 
+/** Adds the QR image (data URL) for the slip screen. Safe to call on any slip. */
+export async function attachExitQr(slip) {
+  if (slip && !slip.qrImageDataUrl) {
+    slip.qrImageDataUrl = await exitQrImageDataUrl(slip.qrPayload).catch(() => null);
+  }
+  return slip;
+}
+
 /** Draws the PARQCO slip and resolves with the PDF as a Buffer. */
-export function buildSlipPdf(slip) {
+export async function buildSlipPdf(slip) {
+  const qrImage = await exitQrImageBuffer(slip.qrPayload).catch(() => null);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 0 });
     const chunks = [];
@@ -159,14 +171,14 @@ export function buildSlipPdf(slip) {
     doc.moveTo(PAD, 190).lineTo(W - PAD, 190).lineWidth(1).strokeColor(C.line).stroke();
 
     // ---------- Detail rows ----------
-    const ROW_H = 36;
+    const ROW_H = 32;
     let y = 196;
     rows.forEach(([key, value], i) => {
       if (i % 2 === 0) doc.rect(28, y, W - 56, ROW_H).fill(C.rowAlt);
       doc.font('Helvetica').fontSize(11.5).fillColor(C.label).text(`${key} :`, 44, y + 12, { lineBreak: false });
       const valueText = String(value ?? '-');
       doc.font('Helvetica-Bold').fontSize(valueText.length > 52 ? 11.5 : 13).fillColor(C.text)
-        .text(valueText, 165, y + 11, { width: W - 165 - PAD, lineBreak: false, ellipsis: true });
+        .text(valueText, 165, y + 9, { width: W - 165 - PAD, lineBreak: false, ellipsis: true });
       y += ROW_H;
     });
 
@@ -189,12 +201,26 @@ export function buildSlipPdf(slip) {
       y += 30;
     }
 
-    // ---------- Notes ----------
-    y += 20;
-    doc.font('Helvetica-Bold').fontSize(12).fillColor(C.text)
-      .text('Show this slip (or the challan number) at the parking entrance.', 0, y, { width: W, align: 'center', lineBreak: false });
-    doc.font('Helvetica').fontSize(10.5).fillColor(C.label)
-      .text(`Booking ID : ${slip.bookingId}`, 0, y + 20, { width: W, align: 'center', lineBreak: false });
+    // ---------- Exit QR + notes ----------
+    y += 16;
+    if (qrImage) {
+      const qrSize = 92;
+      doc.roundedRect(28, y, W - 56, qrSize + 16, 12).lineWidth(1).strokeColor(C.line).stroke();
+      doc.image(qrImage, 44, y + 8, { width: qrSize, height: qrSize });
+      const textX = 44 + qrSize + 20;
+      doc.font('Helvetica-Bold').fontSize(13).fillColor(C.text)
+        .text('Exit verification QR', textX, y + 16, { lineBreak: false });
+      doc.font('Helvetica').fontSize(10.5).fillColor(C.label)
+        .text('Show this QR code at the exit gate. The admin will scan it', textX, y + 38, { lineBreak: false });
+      doc.text('to verify your vehicle before you leave.', textX, y + 53, { lineBreak: false });
+      doc.text(`Booking ID : ${slip.bookingId}`, textX, y + 74, { lineBreak: false });
+      y += qrSize + 16;
+    } else {
+      doc.font('Helvetica-Bold').fontSize(12).fillColor(C.text)
+        .text('Show this slip (or the challan number) at the parking entrance.', 0, y, { width: W, align: 'center', lineBreak: false });
+      doc.font('Helvetica').fontSize(10.5).fillColor(C.label)
+        .text(`Booking ID : ${slip.bookingId}`, 0, y + 20, { width: W, align: 'center', lineBreak: false });
+    }
 
     // ---------- Footer ----------
     doc.rect(0, H - 48, W, 3).fill(C.paint);

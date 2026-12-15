@@ -49,9 +49,9 @@ export const KNOWLEDGE = [
   {
     id: 'overstay',
     title: 'Staying longer than booked',
-    keywords: ['overstay', 'late exit', 'exceed', 'time is over', 'stay longer', 'extend', 'more time'],
+    keywords: ['overstay', 'late exit', 'exceed', 'time is over', 'stay longer', 'extend', 'more time', 'exit', 'leave', 'gate', 'qr'],
     text:
-      'I do not have information about extensions or charges for staying longer than booked. If the slot is free, you can book it again for the extra time, and you can ask the parking admin about late-exit rules.',
+      'At the exit gate, show the QR code on your parking slip. The admin scans it to verify your vehicle. If you stayed longer than booked, an extra charge is calculated per extra hour at the slot hourly rate and must be paid at the gate before exit is confirmed.',
   },
   {
     id: 'slip-challan',

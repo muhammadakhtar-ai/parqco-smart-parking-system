@@ -1,17 +1,18 @@
 import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import SlipButton from './SlipButton.jsx';
+import { formatDateTime, formatMoney } from '../utils/format.js';
 
 /** Shown right after a booking succeeds: the challan with driver name and vehicle registration number. */
 export default function BookingConfirmation({ slip, bookingId, onBookAnother }) {
   const rows = [
     ['Driver name', slip.driverName],
-    ['Vehicle reg. no.', slip.vehicleNumber],
+    ['Vehicle reg. no.', slip.vehicleNumber || slip.vehiclePlate || slip.vehicle],
     ['Slot', `${slip.slotId} · Floor ${slip.floor} · ${slip.zone}`],
-    ['Arrive', slip.start],
-    ['Leave', slip.end],
+    ['Arrive', slip.start || (slip.startTime && formatDateTime(slip.startTime))],
+    ['Leave', slip.end || (slip.endTime && formatDateTime(slip.endTime))],
     ['Duration', slip.duration],
-    ['Amount', slip.amount],
+    ['Amount', typeof slip.amount === 'number' ? formatMoney(slip.amount) : slip.amount],
   ];
 
   return (
@@ -25,6 +26,13 @@ export default function BookingConfirmation({ slip, bookingId, onBookAnother }) 
           <span>Challan number</span>
           <strong>{slip.challanNumber}</strong>
         </div>
+
+        {slip.qrImageDataUrl && (
+          <div className="receipt__qr">
+            <img src={slip.qrImageDataUrl} alt="Exit verification QR code" width="180" height="180" />
+            <p className="muted small">Show this QR code at the exit gate for vehicle verification.</p>
+          </div>
+        )}
 
         <dl className="summary__list receipt__list">
           {rows.map(([label, value]) => (

@@ -5,6 +5,7 @@ import { loginLimiter, otpLimiter } from '../middleware/rateLimit.js';
 import * as auth from '../controllers/authController.js';
 import * as slots from '../controllers/slotController.js';
 import * as bookings from '../controllers/bookingController.js';
+import * as exitGate from '../controllers/exitController.js';
 import * as sensors from '../controllers/sensorController.js';
 import * as predictions from '../controllers/predictionController.js';
 import * as admin from '../controllers/adminController.js';
@@ -42,6 +43,9 @@ router.get('/bookings/my', protect, bookings.myBookings);
 router.get('/bookings', ...adminOnly, bookings.allBookings);
 router.get('/bookings/:id/slip', protect, bookings.getSlip);
 router.delete('/bookings/:id', protect, bookings.cancelBooking);
+// Vehicle exit verification at the gate (admin only; vehicle number, challan number or slip QR)
+router.post('/bookings/exit/verify', ...adminOnly, validate(exitGate.exitVerifySchema), exitGate.verifyExit);
+router.post('/bookings/exit/confirm', ...adminOnly, validate(exitGate.exitConfirmSchema), exitGate.confirmExit);
 
 // IoT sensors
 router.post('/sensor-data', deviceAuth, validate(sensors.sensorReadingSchema), sensors.ingestReading);

@@ -10,7 +10,7 @@ import { completeFinishedBookings } from '../services/slotStatus.js';
 import { broadcast } from '../sockets/io.js';
 import { normalizeVehicleNumber } from '../utils/vehicle.js';
 import { nextChallanNumber } from '../utils/challan.js';
-import { buildSlipData, buildSlipPdf } from '../utils/slip.js';
+import { buildSlipData, buildSlipPdf, attachExitQr } from '../utils/slip.js';
 import { slipEmailHtml } from '../utils/emailTemplates.js';
 import { isMailConfigured, sendMail } from '../utils/mailer.js';
 import { withPaymentStatus } from '../utils/bookingStatus.js';
@@ -130,7 +130,7 @@ export const createBooking = asyncHandler(async (req, res) => {
 
   // The emailed PDF slip carries the current admin-set parking location.
   const location = await ParkingLocation.findOne({ key: 'parqco' }).lean().catch(() => null);
-  const slip = buildSlipData({ booking: view, user: req.user, slot, location });
+  const slip = await attachExitQr(buildSlipData({ booking: view, user: req.user, slot, location }));
   emailSlipInBackground(slip, req.user);
   broadcast('booking:update', { slotId });
 
@@ -197,7 +197,7 @@ export const getSlip = asyncHandler(async (req, res) => {
     withPaymentStatus(booking), // adds paymentStatus + displayStatus (pending / paid / confirmed)
     ParkingLocation.findOne({ key: 'parqco' }),
   ]);
-  const slip = buildSlipData({ booking: view, user: owner, slot, location });
+  const slip = await attachExitQr(buildSlipData({ booking: view, user: owner, slot, location }));
 
   if (req.query.format === 'json') return res.json({ success: true, slip });
 

@@ -1,0 +1,260 @@
+import mongoose from 'mongoose';
+import { z } from 'zod';
+import Booking from '../models/Booking.js';
+import Payment, { PAYMENT_STATUS } from '../models/Payment.js';
+import Slot from '../models/Slot.js';
+import { ApiError } from '../utils/ApiError.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { broadcast } from '../sockets/io.js';
+import { normalizeVehicleNumber } from '../utils/vehicle.js';
+import { parseExitQrPayload, isValidExitQr } from '../utils/exitQr.js';
+
+export const exitVerifySchema = z.object({
+  query: z.string().trim().min(1, 'Enter the vehicle number or challan number'),
+});
+
+export const exitConfirmSchema = exitVerifySchema.extend({
+  paymentCollected: z.boolean().optional().default(false),
+});
+
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** "LEA 1234", "lea-1234" and "LEA1234" should all find the same vehicle. */
+function vehiclePattern(raw) {
+  const compact = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (compact.length < 4) return null;
+  return new RegExp(`^${compact.split('').map(escapeRegExp).join('[-\\s]*')}$`, 'i');
+}
+
+async function findBooking(rawQuery) {
+  const query = String(rawQuery).trim();
+  const upper = query.toUpperCase().replace(/\s+/g, '');
+  const conditions = [{ challanNumber: upper }];
+
+  if (mongoose.isValidObjectId(query)) conditions.push({ _id: query });
+
+  const normalized = normalizeVehicleNumber(query);
+  if (normalized) conditions.push({ vehiclePlate: normalized });
+  const pattern = vehiclePattern(query);
+  if (pattern) conditions.push({ vehiclePlate: pattern });
+
+  const matches = await Booking.find({ $or: conditions })
+    .populate('user', 'name email')
+    .sort({ startTime: -1 })
+    .limit(10);
+
+  if (!matches.length) return null;
+
+  const now = new Date();
+  // Prefer the booking that can actually leave now: started, not cancelled,
+  // and not already exit-verified. Otherwise return the newest match so the
+  // admin sees the exact reason (cancelled, not started, already exited).
+  return (
+    matches.find(
+      (booking) =>
+        booking.status !== 'cancelled' && !booking.exitVerified && booking.startTime <= now
+    ) || matches[0]
+  );
+}
+
+/**
+ * Works out whether this vehicle may leave. Pure read: nothing is saved here,
+ * so the admin can verify first and confirm only when the driver is at the gate.
+ */
+async function assessExit(booking, now = new Date()) {
+  const [slot, payment] = await Promise.all([
+    Slot.findOne({ slotId: booking.slotId }),
+    Payment.findOne({ booking: booking._id }).sort({ updatedAt: -1 }),
+  ]);
+
+  const paymentStatus = payment?.status ?? PAYMENT_STATUS.PENDING;
+  const bookingPaid =
+    paymentStatus === PAYMENT_STATUS.PAID || paymentStatus === PAYMENT_STATUS.CONFIRMED;
+
+  const parkedMinutes = Math.max(0, Math.round((now - booking.startTime) / 60000));
+  const overstayMinutes = Math.max(0, Math.ceil((now - booking.endTime) / 60000));
+  const hourlyRate = slot?.hourlyRate ?? 100;
+  const extraCharge =
+    overstayMinutes > 0 ? Math.ceil(overstayMinutes / 60) * hourlyRate : 0;
+  const bookingDue = bookingPaid ? 0 : booking.amount;
+  const totalDue = bookingDue + extraCharge;
+
+  let reason = null;
+  if (booking.status === 'cancelled') {
+    reason = 'This booking was cancelled. The vehicle is not verified for exit.';
+  } else if (booking.exitVerified || booking.exitTime) {
+    reason = 'This vehicle has already been verified and has exited.';
+  } else if (booking.startTime > now) {
+    reason = 'This booking has not started yet. The vehicle is not parked under this booking.';
+  } else if (totalDue > 0) {
+    reason =
+      extraCharge > 0 && bookingDue > 0
+        ? 'Booking payment and overstay charge are pending.'
+        : extraCharge > 0
+          ? 'Overstay charge is pending.'
+          : 'Booking payment is pending.';
+  }
+
+  return {
+    verified: !reason,
+    exitAllowed: !reason,
+    // A payment-pending vehicle may still leave once the admin confirms the
+    // money was collected at the gate; other reasons can never be overridden.
+    canConfirmWithPayment:
+      totalDue > 0 &&
+      booking.status !== 'cancelled' &&
+      !booking.exitVerified &&
+      !booking.exitTime &&
+      booking.startTime <= now,
+    reason,
+    checkedAt: now,
+    booking: {
+      id: booking._id,
+      challanNumber: booking.challanNumber || null,
+      driverName: booking.user?.name || 'Deleted user',
+      driverEmail: booking.user?.email || null,
+      vehiclePlate: booking.vehiclePlate || null,
+      slotId: booking.slotId,
+      zone: slot?.zone || null,
+      floor: slot?.floor ?? null,
+      slotStatus: slot?.status || null,
+      slotControlMode: slot?.controlMode || null,
+      status: booking.status,
+      entryTime: booking.startTime,
+      bookedEndTime: booking.endTime,
+      exitTime: booking.exitTime || null,
+      exitVerified: Boolean(booking.exitVerified),
+      parkedMinutes,
+      overstayMinutes,
+      hourlyRate,
+      bookingAmount: booking.amount,
+      bookingDue,
+      extraCharge,
+      totalDue,
+      paymentStatus,
+    },
+  };
+}
+
+async function loadAssessment(query) {
+  // A scanned slip QR carries a signed verify code; a fake or edited QR fails here.
+  const qr = parseExitQrPayload(query);
+  if (qr) {
+    const booking = await Booking.findOne({ challanNumber: qr.challanNumber }).populate(
+      'user',
+      'name email'
+    );
+    if (!booking || !isValidExitQr(booking, qr.code)) {
+      throw new ApiError(404, 'This QR code is not valid. The vehicle is not verified.');
+    }
+    return { booking, assessment: await assessExit(booking) };
+  }
+  const booking = await findBooking(query);
+  if (!booking) {
+    throw new ApiError(
+      404,
+      'No booking found for this vehicle or challan number. The vehicle is not verified.'
+    );
+  }
+  return { booking, assessment: await assessExit(booking) };
+}
+
+/** POST /api/bookings/exit/verify - admin gate check, read only. */
+export const verifyExit = asyncHandler(async (req, res) => {
+  const { assessment } = await loadAssessment(req.body.query);
+  res.json({ success: true, ...assessment });
+});
+
+/** POST /api/bookings/exit/confirm - admin confirms the vehicle has left. */
+export const confirmExit = asyncHandler(async (req, res) => {
+  const { booking, assessment } = await loadAssessment(req.body.query);
+  const { totalDue, extraCharge } = assessment.booking;
+
+  if (!assessment.verified) {
+    if (!assessment.canConfirmWithPayment || !req.body.paymentCollected) {
+      return res.status(409).json({
+        success: false,
+        message: assessment.reason || 'This vehicle is not verified for exit.',
+        ...assessment,
+      });
+    }
+  }
+
+  const now = new Date();
+  // Atomic guard: two gate clicks at the same moment cannot exit one vehicle twice.
+  const updated = await Booking.findOneAndUpdate(
+    {
+      _id: booking._id,
+      status: { $in: ['confirmed', 'completed'] },
+      exitVerified: { $ne: true },
+    },
+    {
+      $set: {
+        status: 'completed',
+        exitTime: now,
+        exitVerified: true,
+        exitVerifiedBy: req.user._id,
+        overstayMinutes: assessment.booking.overstayMinutes,
+        extraCharge,
+        exitPaymentCollected: totalDue > 0 && Boolean(req.body.paymentCollected),
+      },
+    },
+    { new: true }
+  );
+
+  if (!updated) {
+    throw new ApiError(409, 'This vehicle has already been verified and has exited.');
+  }
+
+  // Money collected at the gate is recorded against the booking payment.
+  if (totalDue > 0 && req.body.paymentCollected) {
+    await Payment.findOneAndUpdate(
+      { booking: booking._id },
+      {
+        $set: {
+          user: booking.user?._id || booking.user,
+          status: PAYMENT_STATUS.CONFIRMED,
+          amount: booking.amount + extraCharge,
+          method: 'cash',
+          paidAt: now,
+          confirmedAt: now,
+          confirmedBy: req.user._id,
+        },
+      },
+      { upsert: true, new: true }
+    );
+  }
+
+  // Release the bay for the next driver. A slot the admin controls manually,
+  // or one under maintenance, keeps the status the admin set.
+  const slot = await Slot.findOne({ slotId: booking.slotId });
+  let slotReleased = false;
+  if (slot && slot.status === 'occupied' && slot.controlMode !== 'manual') {
+    slot.status = 'available';
+    await slot.save();
+    slotReleased = true;
+  }
+
+  broadcast('slot:update', { slotId: booking.slotId, status: slot?.status || 'available' });
+  broadcast('booking:update', { slotId: booking.slotId });
+
+  const finalAssessment = await assessExit(updated, now);
+  res.json({
+    success: true,
+    message: 'Vehicle verified. Exit allowed.',
+    slotReleased,
+    slotNote: slotReleased
+      ? `Slot ${booking.slotId} is now available.`
+      : slot?.controlMode === 'manual'
+        ? `Slot ${booking.slotId} is under manual admin control, so its status was not changed.`
+        : slot?.status === 'maintenance'
+          ? `Slot ${booking.slotId} is under maintenance, so its status was not changed.`
+          : `Slot ${booking.slotId} was not marked occupied, so no slot change was needed.`,
+    ...finalAssessment,
+    // assessExit now reports "already exited" for the completed booking;
+    // the confirm response itself is the successful verification.
+    verified: true,
+    exitAllowed: true,
+    reason: null,
+  });
+});

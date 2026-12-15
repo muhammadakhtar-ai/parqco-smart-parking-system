@@ -717,3 +717,16 @@ button { font-family: inherit; }
 }
 
 .password-toggle:hover { color: var(--text); }
+
+/* Exit verification (admin gate check) */
+.exit-result { margin-top: 1.25rem; display: grid; gap: 1rem; }
+.exit-result h2 { display: flex; align-items: center; gap: 0.55rem; margin: 0; }
+.exit-result p { margin: 0; }
+.exit-result--ok { border-color: #bcdcc9; background: #f2f8f4; }
+.exit-result--ok h2 { color: #155c3f; }
+.exit-result--bad { border-color: #f0c2c2; background: #fdf3f3; }
+.exit-result--bad h2 { color: #8f2424; }
+.exit-result__pay { display: flex; align-items: center; gap: 0.55rem; font-weight: 600; }
+.receipt__qr { display: grid; justify-items: center; gap: 0.35rem; }
+.receipt__qr img { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 0.5rem; }
+.receipt__qr p { margin: 0; }

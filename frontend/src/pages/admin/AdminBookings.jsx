@@ -43,6 +43,7 @@ export default function AdminBookings() {
     { header: 'Time', render: (b) => `${formatDateTime(b.startTime)} to ${formatDateTime(b.endTime)}` },
     { header: 'Amount', render: (b) => formatMoney(b.amount) },
     { header: 'Status', render: (b) => <span className={`pill pill--${b.status}`}>{b.status}</span> },
+    { header: 'Exit', render: (b) => (b.exitVerified ? formatDateTime(b.exitTime) : 'Not exited') },
     { header: 'Actions', render: (b) => (
       <>
         <SlipButton bookingId={b._id} challanNumber={b.challanNumber} />
