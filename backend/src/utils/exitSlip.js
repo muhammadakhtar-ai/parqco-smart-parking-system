@@ -5,8 +5,7 @@ import { buildExitQrPayload, exitQrImageBuffer } from './exitQr.js';
 /**
  * PARQCO exit slip in the same original challan style as the booking slip.
  *
- * One A4 landscape page carries four copies side by side (Driver, Gate,
- * Admin and Office copy) with dotted cut lines. Every copy shows the
+ * One A4 landscape page carries one Driver Copy only. It shows the
  * VERIFIED mark, exit QR, a real Code 128 barcode of the challan number,
  * entry/exit detail, the Particulars / Amount table, the black total bar,
  * the amount in words and the balance due line.
