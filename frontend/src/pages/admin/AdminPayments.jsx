@@ -26,6 +26,7 @@ export default function AdminPayments() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [proofView, setProofView] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,11 +78,11 @@ export default function AdminPayments() {
       header: 'Payment proof',
       render: (p) =>
         p.proofImage ? (
-          <a href={p.proofImage} target="_blank" rel="noreferrer">
+          <button type="button" className="proofbtn" onClick={() => setProofView(p)}>
             <img className="proofthumb" src={p.proofImage} alt={`Payment proof for ${p.booking?.challanNumber || 'booking'}`} />
             <br />
             <span className="muted small">View screenshot</span>
-          </a>
+          </button>
         ) : (
           'No screenshot'
         ),
@@ -137,6 +138,24 @@ export default function AdminPayments() {
           rows={payments}
           emptyTitle={tab === 'paid' ? 'No payments waiting for approval' : 'No payments here'}
         />
+      )}
+      {proofView && (
+        <div className="proofmodal" role="dialog" aria-label="Payment proof screenshot" onClick={() => setProofView(null)}>
+          <div className="proofmodal__box" onClick={(event) => event.stopPropagation()}>
+            <div className="proofmodal__head">
+              <strong>
+                Payment proof - {proofView.booking?.challanNumber || 'Booking'} - {formatMoney(proofView.amount)}
+              </strong>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProofView(null)}>
+                Close
+              </button>
+            </div>
+            <p className="muted small">
+              Transaction ID: {proofView.transactionId || '-'} - check your Meezan Bank app before approve.
+            </p>
+            <img src={proofView.proofImage} alt="Full payment proof screenshot" />
+          </div>
+        </div>
       )}
     </>
   );

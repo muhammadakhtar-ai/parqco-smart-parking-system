@@ -936,3 +936,9 @@ button { font-family: inherit; }
 
 .proofpreview { max-width: 220px; max-height: 220px; border: 1px solid var(--line); border-radius: 8px; }
 .proofthumb { width: 72px; height: 72px; object-fit: cover; border: 1px solid var(--line); border-radius: 8px; }
+
+.proofbtn { background: none; border: 0; cursor: pointer; padding: 0; text-align: left; }
+.proofmodal { position: fixed; inset: 0; background: rgba(10, 12, 16, 0.72); display: grid; place-items: center; z-index: 60; padding: 1rem; }
+.proofmodal__box { background: #fff; border-radius: 12px; padding: 1rem; max-width: min(720px, 96vw); max-height: 92vh; overflow: auto; }
+.proofmodal__box img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.proofmodal__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
