@@ -933,3 +933,6 @@ button { font-family: inherit; }
 .paystate--wait { background: #fdf0c2; color: #6e5200; }
 .payactions { display: flex; gap: 0.4rem; margin-top: 0.4rem; flex-wrap: wrap; }
 .booking-item__pay { flex-basis: 100%; }
+
+.proofpreview { max-width: 220px; max-height: 220px; border: 1px solid var(--line); border-radius: 8px; }
+.proofthumb { width: 72px; height: 72px; object-fit: cover; border: 1px solid var(--line); border-radius: 8px; }

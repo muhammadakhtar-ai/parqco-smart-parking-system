@@ -15,6 +15,9 @@ const paymentSchema = new mongoose.Schema(
     amount: { type: Number, required: true, min: 0 },
     method: { type: String, enum: ['card', 'wallet', 'cash', 'bank'] },
     transactionId: { type: String, trim: true },
+    // Driver-uploaded payment screenshot (data URL, admin verification only)
+    proofImage: { type: String },
+    proofName: { type: String, trim: true },
     paidAt: { type: Date },
     confirmedAt: { type: Date },
     confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

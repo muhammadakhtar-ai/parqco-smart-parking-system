@@ -16,7 +16,7 @@ const allowedOrigins = env.clientUrl.split(',').map((origin) => origin.trim()).f
 
 app.use(helmet());
 app.use(cors({ origin: allowedOrigins, exposedHeaders: ['Content-Disposition'] }));
-app.use(express.json({ limit: '100kb' }));
+app.use(express.json({ limit: '3mb' }) // payment proof screenshot upload);
 if (!env.isProduction) app.use(morgan('dev'));
 
 app.use('/api', routes);

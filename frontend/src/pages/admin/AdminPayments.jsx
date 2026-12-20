@@ -74,6 +74,19 @@ export default function AdminPayments() {
     { header: 'Transaction ID', render: (p) => p.transactionId || '–' },
     { header: 'Submitted', render: (p) => (p.paidAt ? formatDateTime(p.paidAt) : '–') },
     {
+      header: 'Payment proof',
+      render: (p) =>
+        p.proofImage ? (
+          <a href={p.proofImage} target="_blank" rel="noreferrer">
+            <img className="proofthumb" src={p.proofImage} alt={`Payment proof for ${p.booking?.challanNumber || 'booking'}`} />
+            <br />
+            <span className="muted small">View screenshot</span>
+          </a>
+        ) : (
+          'No screenshot'
+        ),
+    },
+    {
       header: 'Status',
       render: (p) => <span className={`pill pill--${p.status}`}>{statusLabel(p.status)}</span>,
     },

@@ -31,7 +31,7 @@ export async function getPayment(bookingId, user) {
  * pending -> paid. In production the payment gateway webhook should call this
  * after verifying its signature. The update is atomic, so paying twice fails.
  */
-export async function pay(bookingId, user, { method, transactionId } = {}) {
+export async function pay(bookingId, user, { method, transactionId, proofImage, proofName } = {}) {
   const booking = await loadBooking(bookingId, user);
   if (!METHODS.includes(method)) throw new PaymentError(`Payment method must be one of: ${METHODS.join(', ')}`);
   if (['cancelled', 'completed'].includes(booking.status)) {
@@ -42,6 +42,12 @@ export async function pay(bookingId, user, { method, transactionId } = {}) {
   const cleanTxn = String(transactionId || '').trim();
   if (method === 'bank') {
     if (cleanTxn.length < 6) throw new PaymentError('Enter the bank transaction ID from your payment receipt');
+    if (proofImage && !/^data:image\/(png|jpe?g|webp);base64,/.test(proofImage)) {
+      throw new PaymentError('Payment proof must be a PNG, JPG or WebP screenshot');
+    }
+    if (proofImage && proofImage.length > 2_800_000) {
+      throw new PaymentError('Payment proof screenshot is too large. Upload a smaller screenshot.');
+    }
     const used = await Payment.findOne({ transactionId: cleanTxn, booking: { $ne: booking._id } });
     if (used) throw new PaymentError('This transaction ID is already used for another booking', 409);
   }
@@ -56,6 +62,8 @@ export async function pay(bookingId, user, { method, transactionId } = {}) {
           status: PAYMENT_STATUS.PAID,
           method,
           transactionId: cleanTxn || `TXN-${Date.now().toString(36).toUpperCase()}`,
+          proofImage: proofImage || '',
+          proofName: String(proofName || '').slice(0, 120),
           paidAt: new Date(),
         },
       },
@@ -93,7 +101,7 @@ export async function reject(bookingId, admin) {
   if (!mongoose.isValidObjectId(bookingId)) throw new PaymentError('Invalid booking id');
   const payment = await Payment.findOneAndUpdate(
     { booking: bookingId, status: PAYMENT_STATUS.PAID },
-    { $set: { status: PAYMENT_STATUS.PENDING, transactionId: '', paidAt: null, confirmedBy: admin._id } },
+    { $set: { status: PAYMENT_STATUS.PENDING, transactionId: '', proofImage: '', proofName: '', paidAt: null, confirmedBy: admin._id } },
     { new: true }
   );
   if (!payment) throw new PaymentError('Only payments waiting for approval can be rejected', 409);

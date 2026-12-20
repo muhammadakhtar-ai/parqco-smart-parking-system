@@ -11,6 +11,7 @@ export default function PaymentSubmit({ bookingId, paymentStatus, transactionId,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [proof, setProof] = useState(null); // { dataUrl, name }
 
   if (paymentStatus === 'confirmed') {
     return <p className="paystate paystate--ok">Payment approved by admin. Thank you.</p>;
@@ -28,7 +29,12 @@ export default function PaymentSubmit({ bookingId, paymentStatus, transactionId,
     setError('');
     setBusy(true);
     try {
-      await api.post(`/payments/${bookingId}/pay`, { method: 'bank', transactionId: txn.trim() });
+      await api.post(`/payments/${bookingId}/pay`, {
+        method: 'bank',
+        transactionId: txn.trim(),
+        proofImage: proof?.dataUrl || '',
+        proofName: proof?.name || '',
+      });
       setDone(true);
       onDone?.();
     } catch (err) {
@@ -50,6 +56,25 @@ export default function PaymentSubmit({ bookingId, paymentStatus, transactionId,
           minLength={6}
         />
       </label>
+      <label>
+        Upload payment proof screenshot
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file) return setProof(null);
+            if (file.size > 2_000_000) {
+              setError('Screenshot is too large. Upload a screenshot under 2 MB.');
+              return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => setProof({ dataUrl: reader.result, name: file.name });
+            reader.readAsDataURL(file);
+          }}
+        />
+      </label>
+      {proof && <img className="proofpreview" src={proof.dataUrl} alt="Payment proof preview" />}
       <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
         {busy ? 'Submitting…' : 'Submit payment for approval'}
       </button>
