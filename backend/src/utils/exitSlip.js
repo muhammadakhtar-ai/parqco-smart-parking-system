@@ -5,7 +5,7 @@ import { buildExitQrPayload, exitQrImageBuffer } from './exitQr.js';
 /**
  * PARQCO exit slip in the same original challan style as the booking slip.
  *
- * One A4 landscape page carries one Driver Copy only. It shows the
+ * One A4 landscape page carries two copies only, Driver Copy and Admin Copy. It shows the
  * VERIFIED mark, exit QR, a real Code 128 barcode of the challan number,
  * entry/exit detail, the Particulars / Amount table, the black total bar,
  * the amount in words and the balance due line.
@@ -25,7 +25,7 @@ const C = {
   green: '#155C3F',
 };
 
-const COPIES = ['Driver Copy']; // only one exit slip copy
+const COPIES = ['Driver Copy', 'Admin Copy']; // only two exit slip copies
 
 const formatDateTime = (value) => {
   const date = new Date(value);
@@ -308,9 +308,9 @@ export async function buildExitSlipPdf(slip) {
     const W = doc.page.width; // 841.89
     const H = doc.page.height; // 595.28
     const margin = 16;
-    // One copy only, centered at a readable width instead of stretching
-    const copyW = Math.min(320, W - margin * 2);
-    const startX = (W - copyW) / 2;
+    // Two copies only, centered at a readable width instead of stretching
+    const copyW = Math.min(320, (W - margin * 2) / COPIES.length);
+    const startX = (W - copyW * COPIES.length) / 2;
     const copyY = margin;
     const copyH = H - margin * 2;
 
