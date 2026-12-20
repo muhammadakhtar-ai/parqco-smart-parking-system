@@ -26,7 +26,7 @@ const C = {
   green: '#155C3F',
 };
 
-const COPIES = ['Driver Copy', 'Gate Copy', 'Admin Copy', 'Office Copy'];
+const COPIES = ['Driver Copy']; // only one exit slip copy
 
 const formatDateTime = (value) => {
   const date = new Date(value);
@@ -309,12 +309,14 @@ export async function buildExitSlipPdf(slip) {
     const W = doc.page.width; // 841.89
     const H = doc.page.height; // 595.28
     const margin = 16;
-    const copyW = (W - margin * 2) / COPIES.length;
+    // One copy only, centered at a readable width instead of stretching
+    const copyW = Math.min(320, W - margin * 2);
+    const startX = (W - copyW) / 2;
     const copyY = margin;
     const copyH = H - margin * 2;
 
     COPIES.forEach((label, i) => {
-      const x = margin + i * copyW;
+      const x = startX + i * copyW;
       // Copy border, like the approved template
       doc.roundedRect(x + 3, copyY, copyW - 6, copyH, 8).lineWidth(0.9).strokeColor('#3A3F47').stroke();
       drawExitCopy(doc, slip, label, x + 3, copyY + 8, copyW - 6, copyH - 16, qrImage, barcodeImage);
