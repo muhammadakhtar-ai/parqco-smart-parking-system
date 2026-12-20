@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import SlipButton from './SlipButton.jsx';
+import PaymentQr from './PaymentQr.jsx';
 import { formatDateTime, formatMoney } from '../utils/format.js';
 
 /**
  * Shown right after a booking succeeds: the challan in original challan
- * style (Driver Copy on screen; the PDF carries Driver, Gate, Admin and
- * Office copies). Barcode encodes the challan number, QR is for exit
+ * style (Driver Copy on screen; the PDF carries Driver and Admin copies). Barcode encodes the challan number, QR is for exit
  * verification. On mobile it stays one clean column.
  */
 export default function BookingConfirmation({ slip, bookingId, onBookAnother }) {
@@ -96,6 +96,7 @@ export default function BookingConfirmation({ slip, bookingId, onBookAnother }) 
           {slip.amountInWords && (
             <p className="challan__words">Amount (In Words): <strong>{slip.amountInWords}</strong></p>
           )}
+          <PaymentQr amount={typeof total === 'number' ? total.toFixed(2) : total} />
           <p className="challan__foot">PARQCO Smart Parking System • Valid for booked slot only. Amount: {typeof total === 'number' ? formatMoney(total) : total}</p>
         </div>
 

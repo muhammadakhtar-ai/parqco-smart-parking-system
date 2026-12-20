@@ -919,3 +919,8 @@ button { font-family: inherit; }
   .challan__details dt { flex-basis: 96px; }
   .challan__table th:last-child, .challan__table td:last-child { width: 104px; }
 }
+
+.challan__pay { display: flex; align-items: center; gap: 1rem; border: 1px solid var(--line); padding: 0.85rem; margin-top: 0.85rem; background: #fff; }
+.challan__pay img { flex: none; border: 1px solid var(--line); padding: 0.35rem; background: #fff; }
+.challan__payinfo { display: grid; gap: 0.35rem; min-width: 0; }
+.challan__payrow { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; word-break: break-all; }

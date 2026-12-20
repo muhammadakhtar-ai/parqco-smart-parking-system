@@ -2,6 +2,7 @@ import PDFDocument from 'pdfkit';
 import bwipjs from 'bwip-js';
 import { slipStatusOf } from './bookingStatus.js';
 import { buildExitQrPayload, exitQrImageBuffer, exitQrImageDataUrl } from './exitQr.js';
+import { MEEZAN_QR_BASE64 } from './meezanQr.js';
 
 /**
  * PARQCO booking slip in original challan style.
@@ -36,6 +37,17 @@ const STATUS_STYLE = {
 };
 
 const COPIES = ['Driver Copy', 'Admin Copy'];
+
+// Meezan Bank payment account shown on the booking slip (public payment
+// details only, supplied by the owner; never PIN/password/OTP).
+export const PAYMENT_ACCOUNT = {
+  bank: 'Meezan Bank',
+  title: 'MUHAMMAD AKHTAR',
+  accountNumber: '12840110411967',
+  iban: 'PK86MEZN0012840110411967',
+  branch: 'DAAJAL BRANCH',
+};
+const paymentQrBuffer = () => Buffer.from(MEEZAN_QR_BASE64, 'base64');
 
 const formatDateTime = (value) => {
   const date = new Date(value);
@@ -173,6 +185,7 @@ export function buildSlipData({ booking, user, slot, location }) {
     locationAddress: location?.address || '',
     // Signed exit QR (challan + verify code only, no personal data)
     qrPayload: buildExitQrPayload(booking),
+    paymentAccount: PAYMENT_ACCOUNT,
   };
 }
 
@@ -238,7 +251,7 @@ function drawCopy(doc, slip, copyLabel, x, y, w, h, qrImage, barcodeImage) {
   }
 
   // QR left, scan instruction right — like "SCAN TO PAY" on a challan
-  const qrSize = 64;
+  const qrSize = 56;
   if (qrImage) {
     doc.image(qrImage, innerX, cy, { width: qrSize, height: qrSize });
   }
@@ -255,7 +268,7 @@ function drawCopy(doc, slip, copyLabel, x, y, w, h, qrImage, barcodeImage) {
   doc.moveTo(innerX, cy).lineTo(innerX + innerW, cy).lineWidth(0.7).strokeColor(C.line).stroke();
   cy += 6;
   if (barcodeImage) {
-    const barH = 40;
+    const barH = 32;
     doc.image(barcodeImage, innerX + 4, cy, { width: innerW - 8, height: barH });
     cy += barH + 3;
   }
@@ -282,7 +295,7 @@ function drawCopy(doc, slip, copyLabel, x, y, w, h, qrImage, barcodeImage) {
     ['Duration', slip.duration],
     ['Payment', String(slip.paymentStatus || '-')],
   ];
-  const rowH = 16.5;
+  const rowH = 14;
   doc.rect(innerX, cy, innerW, rowH * details.length).lineWidth(0.8).strokeColor(C.line).stroke();
   details.forEach(([key, value], i) => {
     const ry = cy + i * rowH;
@@ -334,7 +347,25 @@ function drawCopy(doc, slip, copyLabel, x, y, w, h, qrImage, barcodeImage) {
     .text('Amount (In Words):', innerX, cy, { lineBreak: false });
   doc.font('Helvetica-Bold').fontSize(7.8).fillColor(C.text)
     .text(slip.amountInWords || amountInWords(slip.totalAmount), innerX, cy + 11, { width: innerW, height: 24, ellipsis: true });
-  cy += 38;
+  cy += 30;
+
+  // Payment box: Meezan Bank QR + account number (copy from screen slip)
+  const pay = slip.paymentAccount || PAYMENT_ACCOUNT;
+  const payH = 68;
+  doc.rect(innerX, cy, innerW, payH).lineWidth(0.8).strokeColor(C.line).stroke();
+  const payQr = paymentQrBuffer();
+  if (payQr) doc.image(payQr, innerX + 6, cy + 6, { width: 56, height: 56 });
+  const payX = innerX + 76;
+  const payW = innerW - 82;
+  doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#155C3F')
+    .text('SCAN TO PAY - MEEZAN BANK', payX, cy + 6, { width: payW, lineBreak: false, ellipsis: true });
+  doc.font('Helvetica-Bold').fontSize(8).fillColor(C.text)
+    .text(pay.title, payX, cy + 19, { width: payW, lineBreak: false, ellipsis: true });
+  doc.font('Helvetica').fontSize(7.8).fillColor(C.label)
+    .text(`A/C: ${pay.accountNumber}`, payX, cy + 31, { width: payW, lineBreak: false, ellipsis: true });
+  doc.text(`IBAN: ${pay.iban}`, payX, cy + 43, { width: payW, lineBreak: false, ellipsis: true });
+  doc.text(pay.branch, payX, cy + 55, { width: payW, lineBreak: false, ellipsis: true });
+  cy += payH + 7;
 
   if (slip.statusNote) {
     doc.font('Helvetica-Bold').fontSize(7.8).fillColor(st.fg)
@@ -342,11 +373,11 @@ function drawCopy(doc, slip, copyLabel, x, y, w, h, qrImage, barcodeImage) {
     cy += 24;
   }
 
-  // Footer inside the copy, kept above the page edge
-  const footerY = Math.min(cy + 2, y + h - 26);
-  doc.moveTo(innerX, footerY).lineTo(innerX + innerW, footerY).lineWidth(0.7).strokeColor(C.line).stroke();
-  doc.font('Helvetica').fontSize(7.3).fillColor(C.label)
-    .text('PARQCO Smart Parking System • Valid for booked slot only.', innerX, footerY + 5, { width: innerW, height: 20, ellipsis: true });
+  // Footer inside the copy, below the payment box
+  if (cy + 14 < y + h) {
+    doc.font('Helvetica').fontSize(7.3).fillColor(C.label)
+      .text('PARQCO Smart Parking System - Valid for booked slot only.', innerX, cy + 2, { width: innerW, lineBreak: false, ellipsis: true });
+  }
 }
 
 /** Draws the challan-style slip (2 copies: Driver + Admin, A4 landscape) as a PDF Buffer. */
