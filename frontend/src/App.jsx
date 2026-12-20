@@ -19,6 +19,7 @@ import AdminUsers from './pages/admin/AdminUsers.jsx';
 import AdminSensors from './pages/admin/AdminSensors.jsx';
 import AdminLocation from './pages/admin/AdminLocation.jsx';
 import AdminExitVerification from './pages/admin/AdminExitVerification.jsx';
+import AdminPayments from './pages/admin/AdminPayments.jsx';
 
 /** Blocks a page until the user is signed in (and has the right role, if one is required). */
 function RequireAuth({ role }) {
@@ -69,6 +70,7 @@ export default function App() {
           <Route path="/admin/sensors" element={<AdminSensors />} />
           <Route path="/admin/location" element={<AdminLocation />} />
           <Route path="/admin/exit-verification" element={<AdminExitVerification />} />
+          <Route path="/admin/payments" element={<AdminPayments />} />
         </Route>
       </Route>
 

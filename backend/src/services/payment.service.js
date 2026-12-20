@@ -85,6 +85,7 @@ export async function listPayments(status) {
     .sort('-createdAt')
     .limit(200)
     .populate('booking', 'slotId vehiclePlate driverName startTime endTime challanNumber')
+    .populate('user', 'name email')
     .lean();
 }
 /** paid -> pending (admin rejects after checking the bank app; driver can pay again). */

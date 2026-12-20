@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, ParkingSquare, CalendarCheck, Users, Radio, MapPin, ScanLine, ArrowLeft, LogOut } from 'lucide-react';
+import { LayoutDashboard, ParkingSquare, CalendarCheck, Users, Radio, MapPin, ScanLine, BadgeCheck, ArrowLeft, LogOut } from 'lucide-react';
 import Logo from './Logo.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -11,6 +11,7 @@ const adminLinks = [
   { to: '/admin/sensors', label: 'Sensors', icon: Radio },
   { to: '/admin/location', label: 'Location', icon: MapPin },
   { to: '/admin/exit-verification', label: 'Exit verification', icon: ScanLine },
+  { to: '/admin/payments', label: 'Payment verification', icon: BadgeCheck },
 ];
 
 export default function AdminLayout() {
