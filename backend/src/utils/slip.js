@@ -7,7 +7,7 @@ import { buildExitQrPayload, exitQrImageBuffer, exitQrImageDataUrl } from './exi
  * PARQCO booking slip in original challan style.
  *
  * One A4 landscape page carries four copies side by side, like a printed
- * challan book: Driver, Gate, Admin and Office copy, with dotted cut lines
+ * challan book: Driver copy and Admin copy, with a dotted cut line
  * between them. Every copy has the parking header, exit QR, a real Code 128
  * barcode of the challan number, the booking detail box, a Particulars /
  * Amount table, the black total bar and the amount in words.
@@ -35,7 +35,7 @@ const STATUS_STYLE = {
   completed: { bg: '#E9EBE5', fg: '#454B55' },
 };
 
-const COPIES = ['Driver Copy', 'Gate Copy', 'Admin Copy', 'Office Copy'];
+const COPIES = ['Driver Copy', 'Admin Copy'];
 
 const formatDateTime = (value) => {
   const date = new Date(value);
@@ -349,7 +349,7 @@ function drawCopy(doc, slip, copyLabel, x, y, w, h, qrImage, barcodeImage) {
     .text('PARQCO Smart Parking System • Valid for booked slot only.', innerX, footerY + 5, { width: innerW, height: 20, ellipsis: true });
 }
 
-/** Draws the challan-style slip (4 copies, A4 landscape) as a PDF Buffer. */
+/** Draws the challan-style slip (2 copies: Driver + Admin, A4 landscape) as a PDF Buffer. */
 export async function buildSlipPdf(slip) {
   const [qrImage, barcodeImage] = await Promise.all([
     exitQrImageBuffer(slip.qrPayload).catch(() => null),
@@ -365,12 +365,13 @@ export async function buildSlipPdf(slip) {
     const W = doc.page.width; // 841.89
     const H = doc.page.height; // 595.28
     const margin = 16;
-    const copyW = (W - margin * 2) / COPIES.length;
+    const copyW = Math.min((W - margin * 2) / COPIES.length, 300);
+    const startX = (W - copyW * COPIES.length) / 2;
     const copyY = margin;
     const copyH = H - margin * 2;
 
     COPIES.forEach((label, i) => {
-      const x = margin + i * copyW;
+      const x = startX + i * copyW;
       drawCopy(doc, slip, label, x, copyY, copyW, copyH, qrImage, barcodeImage);
       // Dotted cut line between copies
       if (i < COPIES.length - 1) {
