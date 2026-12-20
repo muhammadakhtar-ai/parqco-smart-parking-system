@@ -59,3 +59,24 @@ export function slipEmailHtml(slip) {
     </table>`
   );
 }
+
+export function exitSlipEmailHtml(slip) {
+  const row = (label, value) =>
+    `<tr><td style="padding:6px 10px;color:#6b7280">${label}</td><td style="padding:6px 10px;font-weight:bold">${escapeHtml(value)}</td></tr>`;
+  const when = (value) => (value ? new Date(value).toLocaleString('en-GB', { timeZone: 'Asia/Karachi' }) : '-');
+  return wrap(
+    'Exit verified - thank you',
+    `<p>Hello ${escapeHtml(slip.driverName)}, your vehicle exit is verified and complete. Your exit slip is attached as a PDF for your record.</p>
+    <table style="width:100%;border-collapse:collapse;background:#f9fafb;border-radius:6px">
+      ${row('Challan No.', slip.challanNumber)}
+      ${row('Vehicle No.', slip.vehiclePlate)}
+      ${row('Slot', slip.slotId)}
+      ${row('Entry', when(slip.entryTime))}
+      ${row('Exit', when(slip.exitTime))}
+      ${row('Total parked', slip.totalParked)}
+      ${row(slip.totalLabel, `Rs ${Number(slip.totalShown).toLocaleString('en-US')}`)}
+      ${row('Balance due', `Rs ${Number(slip.balanceDue).toLocaleString('en-US')}`)}
+    </table>
+    <p style="color:#6b7280;font-size:12px">You can also download this exit slip any time from My bookings in PARQCO.</p>`
+  );
+}

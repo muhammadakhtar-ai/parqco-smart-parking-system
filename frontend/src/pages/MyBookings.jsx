@@ -72,6 +72,9 @@ export default function MyBookings() {
               </div>
               <span className={`pill pill--${booking.status}`}>{booking.status}</span>
               <SlipButton bookingId={booking._id} challanNumber={booking.challanNumber} />
+              {booking.status === 'completed' && (
+                <SlipButton bookingId={booking._id} challanNumber={booking.challanNumber} label="Exit slip" exit />
+              )}
               {booking.status === 'confirmed' && <button className="btn btn-ghost btn-sm" onClick={() => cancel(booking)}>Cancel</button>}
             </li>
           ))}

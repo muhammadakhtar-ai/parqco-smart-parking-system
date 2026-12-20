@@ -46,8 +46,8 @@ router.delete('/bookings/:id', protect, bookings.cancelBooking);
 // Vehicle exit verification at the gate (admin only; vehicle number, challan number or slip QR)
 router.post('/bookings/exit/verify', ...adminOnly, validate(exitGate.exitVerifySchema), exitGate.verifyExit);
 router.post('/bookings/exit/confirm', ...adminOnly, validate(exitGate.exitConfirmSchema), exitGate.confirmExit);
-// Exit slip download (admin only; only after the exit was verified)
-router.get('/bookings/:id/exit-slip', ...adminOnly, exitGate.getExitSlip);
+// Exit slip download (admin or the booking owner; only after exit was verified)
+router.get('/bookings/:id/exit-slip', protect, exitGate.getExitSlip);
 
 // IoT sensors
 router.post('/sensor-data', deviceAuth, validate(sensors.sensorReadingSchema), sensors.ingestReading);

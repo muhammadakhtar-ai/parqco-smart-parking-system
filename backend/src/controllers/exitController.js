@@ -13,6 +13,8 @@ import { parseExitQrPayload, isValidExitQr } from '../utils/exitQr.js';
 import { attachExitSlipImages, buildExitSlipData, buildExitSlipPdf } from '../utils/exitSlip.js';
 import { amountInWords, attachExitQr } from '../utils/slip.js';
 import { buildExitQrPayload } from '../utils/exitQr.js';
+import { isMailConfigured, sendMail } from '../utils/mailer.js';
+import { exitSlipEmailHtml } from '../utils/emailTemplates.js';
 
 export const exitVerifySchema = z.object({
   query: z.string().trim().min(1, 'Enter the vehicle number or challan number'),
@@ -227,6 +229,32 @@ export const verifyExit = asyncHandler(async (req, res) => {
   res.json({ success: true, ...assessment });
 });
 
+/**
+ * E-mails the exit slip PDF to the driver once exit is complete.
+ * Background only: a mail problem must never block the gate.
+ */
+function emailExitSlipInBackground(booking) {
+  const user = booking.user;
+  if (!user?.email || !isMailConfigured()) return;
+  (async () => {
+    const [slot, payment, location, verifiedBy] = await Promise.all([
+      Slot.findOne({ slotId: booking.slotId }),
+      Payment.findOne({ booking: booking._id }).sort({ updatedAt: -1 }),
+      ParkingLocation.findOne({ key: 'parqco' }).lean().catch(() => null),
+      booking.exitVerifiedBy ? User.findById(booking.exitVerifiedBy).select('name') : null,
+    ]);
+    const slip = buildExitSlipData({ booking, user, slot, location, payment, verifiedBy });
+    const pdf = await buildExitSlipPdf(slip);
+    await sendMail({
+      to: user.email,
+      toName: user.name,
+      subject: `PARQCO exit verified - exit slip ${slip.challanNumber} (PDF attached)`,
+      html: exitSlipEmailHtml(slip),
+      attachments: [{ filename: `Exit-Slip-${slip.challanNumber}.pdf`, content: pdf }],
+    });
+  })().catch((error) => console.error('[EXIT] exit slip email failed:', error.message));
+}
+
 /** POST /api/bookings/exit/confirm - admin confirms the vehicle has left. */
 export const confirmExit = asyncHandler(async (req, res) => {
   const { booking, assessment } = await loadAssessment(req.body.query);
@@ -297,6 +325,9 @@ export const confirmExit = asyncHandler(async (req, res) => {
     slotReleased = true;
   }
 
+  // Share the exit report with the driver: exit slip PDF by email.
+  emailExitSlipInBackground({ ...updated.toObject(), user: booking.user });
+
   broadcast('slot:update', { slotId: booking.slotId, status: slot?.status || 'available' });
   broadcast('booking:update', { slotId: booking.slotId });
 
@@ -333,6 +364,10 @@ export const getExitSlip = asyncHandler(async (req, res) => {
 
   const booking = await Booking.findById(req.params.id).populate('user', 'name email');
   if (!booking) throw new ApiError(404, 'Booking not found.');
+  const ownerId = booking.user?._id || booking.user;
+  if (req.user.role !== 'admin' && String(ownerId) !== String(req.user._id)) {
+    throw new ApiError(403, 'You can only download your own exit slip.');
+  }
   if (!booking.exitVerified && !booking.exitTime) {
     throw new ApiError(409, 'This vehicle has not exited yet. Verify the exit first, then download the exit slip.');
   }
