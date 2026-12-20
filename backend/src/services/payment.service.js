@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
 import Payment, { PAYMENT_STATUS } from '../models/Payment.js';
 
-const METHODS = ['card', 'wallet', 'cash'];
+const METHODS = ['card', 'wallet', 'cash', 'bank'];
 
 export class PaymentError extends Error {
   constructor(message, status = 400) {
@@ -37,6 +37,14 @@ export async function pay(bookingId, user, { method, transactionId } = {}) {
   if (['cancelled', 'completed'].includes(booking.status)) {
     throw new PaymentError(`A ${booking.status} booking cannot be paid`, 409);
   }
+  // Bank transfer (Meezan QR): driver must give the real transaction ID so
+  // admin can check it in the bank app. One transaction ID, one booking only.
+  const cleanTxn = String(transactionId || '').trim();
+  if (method === 'bank') {
+    if (cleanTxn.length < 6) throw new PaymentError('Enter the bank transaction ID from your payment receipt');
+    const used = await Payment.findOne({ transactionId: cleanTxn, booking: { $ne: booking._id } });
+    if (used) throw new PaymentError('This transaction ID is already used for another booking', 409);
+  }
 
   try {
     return await Payment.findOneAndUpdate(
@@ -47,7 +55,7 @@ export async function pay(bookingId, user, { method, transactionId } = {}) {
           amount: booking.amount ?? 0,
           status: PAYMENT_STATUS.PAID,
           method,
-          transactionId: transactionId || `TXN-${Date.now().toString(36).toUpperCase()}`,
+          transactionId: cleanTxn || `TXN-${Date.now().toString(36).toUpperCase()}`,
           paidAt: new Date(),
         },
       },
@@ -78,4 +86,15 @@ export async function listPayments(status) {
     .limit(200)
     .populate('booking', 'slotId vehiclePlate driverName startTime endTime challanNumber')
     .lean();
+}
+/** paid -> pending (admin rejects after checking the bank app; driver can pay again). */
+export async function reject(bookingId, admin) {
+  if (!mongoose.isValidObjectId(bookingId)) throw new PaymentError('Invalid booking id');
+  const payment = await Payment.findOneAndUpdate(
+    { booking: bookingId, status: PAYMENT_STATUS.PAID },
+    { $set: { status: PAYMENT_STATUS.PENDING, transactionId: '', paidAt: null, confirmedBy: admin._id } },
+    { new: true }
+  );
+  if (!payment) throw new PaymentError('Only payments waiting for approval can be rejected', 409);
+  return payment;
 }

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { protect, restrictTo } from '../middleware/auth.js';
-import { getPayment, pay, confirm, listPayments } from '../services/payment.service.js';
+import { getPayment, pay, confirm, reject, listPayments } from '../services/payment.service.js';
 
 const router = Router();
 
@@ -21,6 +21,9 @@ router.get('/:bookingId', protect, handle((req) => getPayment(req.params.booking
 
 // Driver: pay -> "paid"
 router.post('/:bookingId/pay', protect, handle((req) => pay(req.params.bookingId, req.user, req.body || {})));
+
+// Admin: reject after bank check -> back to "pending"
+router.patch('/:bookingId/reject', protect, restrictTo('admin'), handle((req) => reject(req.params.bookingId, req.user)));
 
 // Admin: verify -> "confirmed"
 router.patch('/:bookingId/confirm', protect, restrictTo('admin'), handle((req) => confirm(req.params.bookingId, req.user)));

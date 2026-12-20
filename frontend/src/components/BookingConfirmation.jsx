@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import SlipButton from './SlipButton.jsx';
 import PaymentQr from './PaymentQr.jsx';
+import PaymentSubmit from './PaymentSubmit.jsx';
 import { formatDateTime, formatMoney } from '../utils/format.js';
 
 /**
@@ -97,6 +98,7 @@ export default function BookingConfirmation({ slip, bookingId, onBookAnother }) 
             <p className="challan__words">Amount (In Words): <strong>{slip.amountInWords}</strong></p>
           )}
           <PaymentQr amount={typeof total === 'number' ? total.toFixed(2) : total} />
+          <PaymentSubmit bookingId={bookingId} paymentStatus={slip.paymentStatus} />
           <p className="challan__foot">PARQCO Smart Parking System • Valid for booked slot only. Amount: {typeof total === 'number' ? formatMoney(total) : total}</p>
         </div>
 

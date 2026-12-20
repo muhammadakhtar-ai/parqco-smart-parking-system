@@ -13,7 +13,7 @@ const paymentSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     status: { type: String, enum: Object.values(PAYMENT_STATUS), default: PAYMENT_STATUS.PENDING, index: true },
     amount: { type: Number, required: true, min: 0 },
-    method: { type: String, enum: ['card', 'wallet', 'cash'] },
+    method: { type: String, enum: ['card', 'wallet', 'cash', 'bank'] },
     transactionId: { type: String, trim: true },
     paidAt: { type: Date },
     confirmedAt: { type: Date },

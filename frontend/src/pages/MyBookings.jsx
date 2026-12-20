@@ -4,6 +4,8 @@ import api from '../api/client.js';
 import PageHeader from '../components/PageHeader.jsx';
 import { Alert, EmptyState, Loading } from '../components/Feedback.jsx';
 import SlipButton from '../components/SlipButton.jsx';
+import PaymentQr from '../components/PaymentQr.jsx';
+import PaymentSubmit from '../components/PaymentSubmit.jsx';
 import { errorMessage, formatDateTime, formatMoney } from '../utils/format.js';
 
 export default function MyBookings() {
@@ -76,6 +78,17 @@ export default function MyBookings() {
                 <SlipButton bookingId={booking._id} challanNumber={booking.challanNumber} label="Exit slip" exit />
               )}
               {booking.status === 'confirmed' && <button className="btn btn-ghost btn-sm" onClick={() => cancel(booking)}>Cancel</button>}
+              {booking.status !== 'cancelled' && booking.status !== 'completed' && (
+                <div className="booking-item__pay">
+                  {booking.paymentStatus === 'pending' && <PaymentQr amount={booking.amount?.toFixed?.(2)} />}
+                  <PaymentSubmit
+                    bookingId={booking._id}
+                    paymentStatus={booking.paymentStatus}
+                    transactionId={booking.paymentTransactionId}
+                    onDone={load}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>

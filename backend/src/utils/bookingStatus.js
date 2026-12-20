@@ -20,19 +20,26 @@ export async function withPaymentStatus(input) {
   );
 
   const payments = await Payment.find({ booking: { $in: list.map((b) => b._id) } })
-    .select('booking status')
+    .select('booking status transactionId method')
     .lean();
 
   // If a booking has several payment records, keep the most advanced one.
   const payOf = new Map();
   for (const p of payments) {
     const key = String(p.booking);
-    if (!payOf.has(key) || RANK[p.status] > RANK[payOf.get(key)]) payOf.set(key, p.status);
+    if (!payOf.has(key) || RANK[p.status] > RANK[payOf.get(key).status]) payOf.set(key, p);
   }
 
   const out = list.map((b) => {
-    const paymentStatus = payOf.get(String(b._id)) ?? PAYMENT_STATUS.PENDING;
-    return { ...b, paymentStatus, displayStatus: displayStatusOf(b.status, paymentStatus) };
+    const payment = payOf.get(String(b._id));
+    const paymentStatus = payment?.status ?? PAYMENT_STATUS.PENDING;
+    return {
+      ...b,
+      paymentStatus,
+      paymentTransactionId: payment?.transactionId || '',
+      paymentMethod: payment?.method || '',
+      displayStatus: displayStatusOf(b.status, paymentStatus),
+    };
   });
   return Array.isArray(input) ? out : out[0];
 }

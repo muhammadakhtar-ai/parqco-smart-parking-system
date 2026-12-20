@@ -23,6 +23,17 @@ export default function AdminBookings() {
 
   useEffect(() => { load(); }, [load]);
 
+  const decidePayment = async (booking, action) => {
+    const verb = action === 'confirm' ? 'Approve' : 'Reject';
+    if (!window.confirm(`${verb} payment for ${booking.challanNumber || booking.slotId}? Check your Meezan Bank app first.`)) return;
+    try {
+      await api.patch(`/payments/${booking._id}/${action}`);
+      load();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
   const cancel = async (booking) => {
     if (!window.confirm(`Cancel booking for slot ${booking.slotId}?`)) return;
     try {
@@ -43,6 +54,23 @@ export default function AdminBookings() {
     { header: 'Time', render: (b) => `${formatDateTime(b.startTime)} to ${formatDateTime(b.endTime)}` },
     { header: 'Amount', render: (b) => formatMoney(b.amount) },
     { header: 'Status', render: (b) => <span className={`pill pill--${b.status}`}>{b.status}</span> },
+    {
+      header: 'Payment',
+      render: (b) => (
+        <>
+          <span className={`pill pill--${b.paymentStatus || 'pending'}`}>
+            {b.paymentStatus === 'paid' ? 'waiting approval' : b.paymentStatus === 'confirmed' ? 'approved' : 'pending'}
+          </span>
+          {b.paymentTransactionId && <><br /><span className="muted small">Txn {b.paymentTransactionId}</span></>}
+          {b.paymentStatus === 'paid' && (
+            <span className="payactions">
+              <button className="btn btn-primary btn-sm" onClick={() => decidePayment(b, 'confirm')}>Approve payment</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => decidePayment(b, 'reject')}>Reject</button>
+            </span>
+          )}
+        </>
+      ),
+    },
     { header: 'Exit', render: (b) => (b.exitVerified ? formatDateTime(b.exitTime) : 'Not exited') },
     { header: 'Actions', render: (b) => (
       <>

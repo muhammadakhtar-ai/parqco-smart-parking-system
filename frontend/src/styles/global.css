@@ -924,3 +924,12 @@ button { font-family: inherit; }
 .challan__pay img { flex: none; border: 1px solid var(--line); padding: 0.35rem; background: #fff; }
 .challan__payinfo { display: grid; gap: 0.35rem; min-width: 0; }
 .challan__payrow { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; word-break: break-all; }
+
+.paysubmit { display: grid; gap: 0.6rem; margin-top: 0.85rem; }
+.paysubmit label { display: grid; gap: 0.35rem; font-weight: 600; }
+.paysubmit input { padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.paystate { margin-top: 0.85rem; padding: 0.7rem 0.85rem; border-radius: 8px; font-weight: 600; }
+.paystate--ok { background: #e7f4ec; color: #155c3f; }
+.paystate--wait { background: #fdf0c2; color: #6e5200; }
+.payactions { display: flex; gap: 0.4rem; margin-top: 0.4rem; flex-wrap: wrap; }
+.booking-item__pay { flex-basis: 100%; }
