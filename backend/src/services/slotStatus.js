@@ -22,6 +22,21 @@ export async function withLiveStatus(slots) {
   });
 }
 
+/**
+ * Distinct slots held by a confirmed booking that has not ended yet.
+ * This includes bookings starting later today/tomorrow: the slot is already
+ * held against double-booking, so the home screen must show it as booked
+ * straight away, not only when its start time arrives. Payment may still be
+ * pending — the booking record is confirmed and the slot stays held.
+ */
+export async function bookedSlotIds() {
+  const held = await Booking.find({
+    status: 'confirmed',
+    endTime: { $gt: new Date() },
+  }).select('slotId');
+  return new Set(held.map((booking) => booking.slotId));
+}
+
 /** Marks confirmed bookings whose end time has passed as completed. */
 export async function completeFinishedBookings() {
   await Booking.updateMany(

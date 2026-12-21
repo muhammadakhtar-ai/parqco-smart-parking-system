@@ -133,6 +133,7 @@ export const createBooking = asyncHandler(async (req, res) => {
   const slip = await attachExitQr(buildSlipData({ booking: view, user: req.user, slot, location }));
   emailSlipInBackground(slip, req.user);
   broadcast('booking:update', { slotId });
+  broadcast('slot:update', { slotId });
 
   res.status(201).json({
     success: true,
@@ -169,6 +170,7 @@ export const cancelBooking = asyncHandler(async (req, res) => {
   booking.status = 'cancelled';
   await booking.save();
   broadcast('booking:update', { slotId: booking.slotId });
+  broadcast('slot:update', { slotId: booking.slotId });
   res.json({ success: true, message: 'Booking cancelled.', booking: await withPaymentStatus(booking) });
 });
 

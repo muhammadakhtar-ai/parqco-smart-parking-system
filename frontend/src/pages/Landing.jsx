@@ -1,26 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Radio, MapPinned, CalendarCheck, LineChart, ShieldCheck, Smartphone } from 'lucide-react';
 import api from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import AboutSection from '../components/AboutSection.jsx';
+import { socket } from '../api/socket.js';
 
-/** Turns the public summary numbers into a list of bay statuses for the hero board. */
+/** Real bays from the summary: each bay keeps its slot code and live status. */
 function buildHeroBays(summary, count = 60) {
-  if (!summary || !summary.total) return Array(count).fill('available');
+  if (summary?.bays?.length) return summary.bays;
+  // Fallback before the first summary loads (or with an older backend):
+  // booked/reserved bays must still show, in yellow, not plain green.
+  if (!summary || !summary.total) {
+    return Array.from({ length: count }, (_, i) => ({ slotId: '', status: 'available', key: i }));
+  }
   const scale = count / summary.total;
-  const occupied = Math.round(summary.occupied * scale);
-  const reserved = Math.round(summary.reserved * scale);
-  const bays = [
+  const occupied = Math.min(count, Math.round(summary.occupied * scale));
+  const booked = Math.min(count - occupied, Math.round((summary.booked ?? summary.reserved ?? 0) * scale));
+  const statuses = [
     ...Array(occupied).fill('occupied'),
-    ...Array(reserved).fill('reserved'),
+    ...Array(booked).fill('reserved'),
   ];
-  while (bays.length < count) bays.push('available');
-  // Interleave statuses (every 3rd bay first) so the grid does not look sorted
-  const order = Array.from({ length: count }, (_, i) => i).sort((x, y) => (x % 3) - (y % 3) || x - y);
-  const spread = Array(count);
-  order.forEach((position, i) => { spread[position] = bays[i]; });
-  return spread;
+  while (statuses.length < count) statuses.push('available');
+  return statuses.map((status, i) => ({ slotId: '', status, key: i }));
 }
 
 const steps = [
@@ -41,11 +43,31 @@ export default function Landing() {
   const { user } = useAuth();
   const [summary, setSummary] = useState(null);
 
-  useEffect(() => {
+  const loadSummary = useCallback(() => {
     api.get('/slots/summary').then((response) => setSummary(response.data.summary)).catch(() => {});
   }, []);
 
+  // Home numbers and the Live availability grid stay live: reload on every
+  // booking/slot broadcast, on socket reconnect and when the tab is focused,
+  // with a slow safety reload in case an event is ever missed.
+  useEffect(() => {
+    loadSummary();
+    socket.on('slot:update', loadSummary);
+    socket.on('booking:update', loadSummary);
+    socket.on('connect', loadSummary);
+    window.addEventListener('focus', loadSummary);
+    const timer = setInterval(loadSummary, 30000);
+    return () => {
+      socket.off('slot:update', loadSummary);
+      socket.off('booking:update', loadSummary);
+      socket.off('connect', loadSummary);
+      window.removeEventListener('focus', loadSummary);
+      clearInterval(timer);
+    };
+  }, [loadSummary]);
+
   const bays = buildHeroBays(summary);
+  const bayCount = (status) => bays.filter((bay) => bay.status === status).length;
   const primaryTarget = user ? '/dashboard' : '/register';
 
   return (
@@ -67,21 +89,35 @@ export default function Landing() {
               <dl className="hero__numbers">
                 <div><dt>Free right now</dt><dd>{summary.available}</dd></div>
                 <div><dt>Occupied</dt><dd>{summary.occupied}</dd></div>
-                <div><dt>Reserved</dt><dd>{summary.reserved}</dd></div>
+                <div><dt>Reserved / Booked</dt><dd>{summary.booked ?? summary.reserved}</dd></div>
               </dl>
             )}
           </div>
 
-          <div className="hero__board" aria-hidden="true">
+          <div className="hero__board">
             <div className="hero__board-head">
               <span className="live-dot" /> Live availability
             </div>
             <div className="hero__bays">
-              {bays.map((status, index) => (
-                <span key={index} className={`mini-bay mini-bay--${status}`} />
+              {bays.map((bay, index) => (
+                <span
+                  key={bay.slotId || bay.key || index}
+                  className={`mini-bay mini-bay--${bay.status}`}
+                  title={bay.slotId ? `${bay.slotId} — ${bay.status === 'reserved' ? 'Reserved / Booked' : bay.status}` : undefined}
+                >
+                  {bay.slotId}
+                </span>
               ))}
             </div>
-            <div className="hero__board-foot">Based on the lot&rsquo;s current occupancy</div>
+            <div className="hero__legend">
+              <span><i className="legend-swatch legend-swatch--available" /> Free {bayCount('available')}</span>
+              <span><i className="legend-swatch legend-swatch--reserved" /> Reserved / Booked {bayCount('reserved')}</span>
+              <span><i className="legend-swatch legend-swatch--occupied" /> Occupied {bayCount('occupied')}</span>
+              {bayCount('maintenance') > 0 && (
+                <span><i className="legend-swatch legend-swatch--maintenance" /> Maintenance {bayCount('maintenance')}</span>
+              )}
+            </div>
+            <div className="hero__board-foot">Yellow bay = booked slot. Updates live, no refresh needed.</div>
           </div>
         </div>
       </section>

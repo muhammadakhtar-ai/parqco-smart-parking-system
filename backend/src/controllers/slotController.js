@@ -3,7 +3,7 @@ import Slot from '../models/Slot.js';
 import Booking from '../models/Booking.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { withLiveStatus, completeFinishedBookings } from '../services/slotStatus.js';
+import { withLiveStatus, completeFinishedBookings, bookedSlotIds } from '../services/slotStatus.js';
 import { getNextFreeInfo } from '../services/nextFreeService.js';
 import { generateAutoSlot } from '../services/autoSlotService.js';
 import { broadcast } from '../sockets/io.js';
@@ -31,7 +31,12 @@ export const getSummary = asyncHandler(async (_req, res) => {
   const slots = await withLiveStatus(await Slot.find());
   const count = (status) => slots.filter((slot) => slot.liveStatus === status).length;
   const occupied = count('occupied');
-  const reserved = count('reserved');
+  // reservedNow: booking covers this exact minute (liveStatus). booked: every
+  // slot held by a not-yet-ended booking, including one starting later, so a
+  // new booking shows on the home screen immediately.
+  const reservedNow = count('reserved');
+  const heldIds = await bookedSlotIds();
+  const booked = slots.filter((slot) => heldIds.has(slot.slotId)).length;
   const nextFree = await getNextFreeInfo();
   res.json({
     success: true,
@@ -39,9 +44,25 @@ export const getSummary = asyncHandler(async (_req, res) => {
       total: slots.length,
       available: count('available'),
       occupied,
-      reserved,
+      // reserved kept for older screens = reserved right now.
+      reserved: reservedNow,
+      reservedNow,
+      booked,
       maintenance: count('maintenance'),
-      busy: occupied + reserved,
+      busy: occupied + reservedNow,
+      // Real bays for the home "Live availability" grid (slot codes only, no
+      // personal data): a held slot shows reserved even if it starts later.
+      bays: [...slots]
+        .sort((a, b) => a.slotId.localeCompare(b.slotId, undefined, { numeric: true }))
+        .map((slot) => ({
+          slotId: slot.slotId,
+          status:
+            slot.liveStatus === 'maintenance' || slot.liveStatus === 'occupied'
+              ? slot.liveStatus
+              : heldIds.has(slot.slotId)
+                ? 'reserved'
+                : 'available',
+        })),
       // Exact, from real booking end times:
       nextFree: nextFree.nextFree,
       upcomingFreeing: nextFree.upcomingFreeing,

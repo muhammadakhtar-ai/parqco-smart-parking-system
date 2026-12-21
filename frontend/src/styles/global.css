@@ -238,13 +238,24 @@ button { font-family: inherit; }
 
 .hero__board-foot { margin-top: 1.15rem; font-size: 0.8rem; color: #9aa1ab; }
 
-.mini-bay { display: block; aspect-ratio: 3 / 4; border: 2px solid rgba(255, 255, 255, 0.5); border-bottom: 0; border-radius: 3px 3px 0 0; background: rgba(30, 143, 97, 0.35); }
+.mini-bay { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 0.18rem; aspect-ratio: 3 / 4; border: 2px solid rgba(255, 255, 255, 0.5); border-bottom: 0; border-radius: 3px 3px 0 0; background: rgba(30, 143, 97, 0.35); color: rgba(255, 255, 255, 0.85); font-size: 0.58rem; font-weight: 700; letter-spacing: 0.02em; overflow: hidden; white-space: nowrap; }
 
-.mini-bay--occupied { background: var(--busy); }
+.mini-bay--occupied { background: var(--busy); color: #fff; }
 
-.mini-bay--reserved { background: var(--reserved); }
+/* Booked/reserved bay: road-marking yellow so it is seen at once on asphalt. */
+.mini-bay--reserved { background: var(--paint); border-color: #fff; color: var(--asphalt); }
 
 .mini-bay--available { background: rgba(30, 143, 97, 0.45); }
+
+.mini-bay--maintenance { background: var(--maint); color: #fff; }
+
+.hero__legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 1rem; font-size: 0.8rem; font-weight: 600; color: #d7dbe1; }
+.hero__legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.legend-swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.6); display: inline-block; }
+.legend-swatch--available { background: rgba(30, 143, 97, 0.7); }
+.legend-swatch--reserved { background: var(--paint); }
+.legend-swatch--occupied { background: var(--busy); }
+.legend-swatch--maintenance { background: var(--maint); }
 
 .section { padding-block: 4rem; }
 
